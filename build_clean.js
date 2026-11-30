@@ -256,23 +256,6 @@ body {
   background: #f8fafc;
   border-color: var(--border-hover);
 }
-#exportEdits {
-  background: #0f172a;
-  color: white;
-  border: 1px solid transparent;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.15);
-}
-#exportEdits:hover {
-  background: #1e293b;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
-}
-#exportEdits:active {
-  transform: translateY(0);
-}
 
 /* Timetable Card */
 .scroll {
@@ -658,6 +641,25 @@ textarea[data-field]:focus-visible {
   background: var(--primary-light);
 }
 
+#nameDialog { border: 1px solid var(--border-subtle); border-radius: 8px; padding: 20px; color: var(--text-main); }
+#nameDialog::backdrop { background: rgb(15 23 42 / 30%); }
+#nameForm { display: grid; gap: 10px; }
+#nameTitle { font-size: 1.1rem; margin: 0; }
+#editorName { font: inherit; padding: 6px; border: 1px solid #94a3b8; border-radius: 4px; }
+.dialog-actions { display: flex; justify-content: end; gap: 6px; }
+#dbSave, #confirmSave { background: var(--primary); color: white; }
+#dbSave:disabled { opacity: .55; cursor: default; }
+#historyDialog { width: min(660px, 94vw); max-height: 80vh; padding: 16px; border: 1px solid var(--border-subtle); border-radius: 6px; color: var(--text-main); }
+#historyDialog::backdrop { background: rgb(15 23 42 / 30%); }
+.history-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.history-head h2 { margin:0; font-size:1.15rem; }
+.history-entry { width:100%; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; padding:10px 4px; background:white; border:0; border-bottom:1px solid var(--border-subtle); color:inherit; font:inherit; text-align:left; cursor:pointer; overflow-wrap:anywhere; }
+.history-entry:hover { background:var(--primary-light); }
+#historyDialog h3 { margin:14px 0 4px; font-size:1rem; }
+#historyDialog dl { margin:0; display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 10px; }
+#historyDialog dt { color:var(--text-sub); }
+#historyDialog dd { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
@@ -742,16 +744,29 @@ textarea[data-field]:focus-visible {
 
         <div class="save-controls">
           <span id="changeStatus" role="status" aria-atomic="true"></span>
-          <button class="action" id="exportEdits">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="7 10 12 15 17 10"></polyline>
-              <line x1="12" y1="15" x2="12" y2="3"></line>
-            </svg>
-            수정본 파일 저장
-          </button>
+          <button class="action" id="dbHistory" aria-haspopup="dialog">DB 수정 확인</button>
+          <button class="action" id="dbSave" disabled>DB 저장</button>
         </div>
   </div>
+  <dialog id="nameDialog" aria-labelledby="nameTitle">
+    <form id="nameForm">
+      <h2 id="nameTitle">변경 사항 저장</h2>
+      <label for="editorName">수정한 사람 이름</label>
+      <input id="editorName" type="text" required maxlength="60" autofocus>
+      <div class="dialog-actions">
+        <button class="action" id="cancelSave" type="button">취소</button>
+        <button class="action" id="confirmSave" type="submit">저장</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="historyDialog" aria-labelledby="historyTitle">
+    <div class="history-head"><h2 id="historyTitle">DB 수정 목록</h2><button class="action" id="historyClose">닫기</button></div>
+    <p id="historyMessage" role="status"></p>
+    <div id="historyList"></div>
+    <div id="historyDetail" hidden></div>
+    <button class="action" id="historyMore" hidden>이전 기록 더 보기</button>
+    <button class="action" id="historyBack" hidden>목록으로</button>
+  </dialog>
   <p class="status" id="fileStatus" role="status"></p>
 
   <!-- Tab 1: Schedule -->
@@ -1085,42 +1100,195 @@ const el=id=>document.getElementById(id);
 function dateAt(w,d){const t=new Date(weeks[w][0]+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+d);return t.toISOString().slice(0,10)}
 function short(iso){return Number(iso.slice(5,7))+'. '+Number(iso.slice(8))+'.'}
 let week=0,day=0,active=0,touched=false;
-const edits=new Map();
-const prizeChanges=new Set();
-const prizePlan={};
-for(const table of document.querySelectorAll('#prizes table')){
+const baseline=new Map();
+const historyLabels=new Map();
+const pending=new Map();
+const prizeCells=new Map();
+let dbVersion=0, saving=false;
+function currentValue(key){
+ return pending.has(key)?pending.get(key):baseline.get(key);
+}
+function changeField(key,value){
+ if(value===baseline.get(key))pending.delete(key);
+ else pending.set(key,value);
+ el('fileStatus').textContent='';
+ updateChangeStatus();
+}
+weeks.forEach(([,days],w)=>days.forEach((items,d)=>items.forEach(item=>{
+ for(const field of ['description','school','personal']){
+  const date=dateAt(w,d),key='activity/'+date+'/'+item.start+'/'+field;
+  baseline.set(key,item[field]);
+  historyLabels.set(key,[date,item.period,item.title,{description:'진행 방법',school:'학교 제공',personal:'개인 준비'}[field]].join(' · '));
+ }
+})));
+document.querySelectorAll('#prizes table').forEach((table,t)=>{
  const headers=Array.from(table.tHead.rows[0].cells,cell=>cell.textContent.trim());
- const records=[];
- prizePlan[table.getAttribute('aria-label')]=records;
- for(const row of table.tBodies[0].rows){
-  const record={};
-  records.push(record);
-  Array.from(row.cells).forEach((cell,index)=>{
-   const key=headers[index];
-   const original=cell.textContent.trim();
-   record[key]=original;
+ Array.from(table.tBodies[0].rows).forEach((row,r)=>{
+  Array.from(row.cells).forEach((cell,c)=>{
+   const key='prize/'+t+'/'+r+'/'+c,heading=headers[c];
+   baseline.set(key,cell.textContent.trim());
+   historyLabels.set(key,[table.getAttribute('aria-label'),(r+1)+'행',row.cells[t===0?1:0].textContent.trim(),heading].join(' · '));
+   prizeCells.set(key,cell);
    cell.contentEditable='plaintext-only';
-   cell.setAttribute('aria-label',key);
-   cell.addEventListener('input',()=>{
-    record[key]=cell.innerText.replace(/\\r\\n/g,'\\n');
-    if(record[key]===original)prizeChanges.delete(cell);
-    else prizeChanges.add(cell);
-    updateChangeStatus();
-    el('fileStatus').textContent='';
-   });
+   cell.setAttribute('aria-label',heading);
+   cell.addEventListener('input',()=>changeField(key,cell.innerText));
   });
+ });
+});
+const originalValues=new Map(baseline);
+const historyDate=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'medium',timeStyle:'medium'});
+let historyRequest=0,historyCursor=null,hasMore=false,selectedEntry;
+const historyDialog=el('historyDialog');
+function showHistoryList(){
+ historyRequest++;
+ el('historyTitle').textContent='DB 수정 목록';
+ el('historyDetail').hidden=true;
+ el('historyBack').hidden=true;
+ el('historyList').hidden=false;
+ el('historyMore').hidden=!hasMore;
+ el('historyMessage').textContent='';
+ selectedEntry?.focus();
+}
+async function showHistoryDetail(record,button){
+ const request=++historyRequest;
+ selectedEntry=button;
+ el('historyTitle').textContent='수정 상세';
+ el('historyList').hidden=true;
+ el('historyMore').hidden=true;
+ el('historyDetail').replaceChildren();
+ el('historyDetail').hidden=false;
+ el('historyBack').hidden=false;
+ el('historyBack').focus();
+ el('historyMessage').textContent='수정 내용을 불러오는 중…';
+ try{
+  const changes=await dbRpc('detail',{target_version:record.version});
+  if(request!==historyRequest)return;
+  el('historyMessage').textContent=record.editor_name+' · '+historyDate.format(new Date(record.saved_at));
+  for(const [key,change] of Object.entries(changes)){
+   const heading=document.createElement('h3'),values=document.createElement('dl');
+   heading.textContent=historyLabels.get(key)??key;
+   for(const [label,value] of [['수정 전',change.before??originalValues.get(key)],['수정 후',change.after]]){
+    const term=document.createElement('dt'),description=document.createElement('dd');
+    term.textContent=label;
+    description.textContent=value==null?'기록 없음':value||'(빈 값)';
+    values.append(term,description);
+   }
+   el('historyDetail').append(heading,values);
+  }
+ }catch{if(request===historyRequest)el('historyMessage').textContent='상세 내용을 불러오지 못했습니다. 목록에서 다시 선택해 주세요.'}
+}
+async function loadHistory(){
+ const request=++historyRequest;
+ el('historyMore').hidden=true;
+ el('historyMessage').textContent='수정 목록을 불러오는 중…';
+ try{
+  const records=await dbRpc('history',{before_version:historyCursor});
+  if(request!==historyRequest)return;
+  for(const record of records){
+   const button=document.createElement('button'),name=document.createElement('strong'),meta=document.createElement('span');
+   button.className='history-entry';
+   name.textContent=record.editor_name;
+   meta.textContent=historyDate.format(new Date(record.saved_at))+' · '+record.field_count+'개 항목';
+   button.append(name,meta);
+   button.onclick=()=>showHistoryDetail(record,button);
+   el('historyList').append(button);
+   historyCursor=record.version;
+  }
+  hasMore=records.length===30;
+  el('historyMore').hidden=!hasMore;
+  el('historyMessage').textContent=historyCursor===null?'아직 저장된 수정 이력이 없습니다.':'';
+ }catch{
+  if(request!==historyRequest)return;
+  el('historyMessage').textContent='수정 목록을 불러오지 못했습니다.';
+  el('historyMore').hidden=false;
+  el('historyMore').textContent='다시 시도';
  }
 }
-
+el('dbHistory').onclick=()=>{
+ selectedEntry=null;historyCursor=null;hasMore=false;
+ el('historyList').replaceChildren();
+ el('historyMore').textContent='이전 기록 더 보기';
+ showHistoryList();historyDialog.showModal();loadHistory();
+};
+el('historyMore').onclick=()=>{el('historyMore').textContent='이전 기록 더 보기';loadHistory()};
+el('historyBack').onclick=showHistoryList;
+el('historyClose').onclick=()=>historyDialog.close();
+historyDialog.onclose=()=>{historyRequest++};
 function editedActivity(item,date){
- return {...item,...edits.get(date+'/'+item.start)};
+ const result={...item};
+ for(const field of ['description','school','personal']){
+  result[field]=currentValue('activity/'+date+'/'+item.start+'/'+field);
+ }
+ return result;
 }
 function updateChangeStatus(){
- const state=el('changeStatus'),changed=edits.size>0||prizeChanges.size>0;
- const text=changed?'수정 사항 있음':'수정 사항 없음';
- if(state.textContent!==text)state.textContent=text;
- state.dataset.changed=String(changed);
+ const changed=pending.size>0;
+ el('changeStatus').textContent=changed?'수정 사항 있음':'수정 사항 없음';
+ el('changeStatus').dataset.changed=String(changed);
+ el('dbSave').disabled=!changed||saving;
 }
+const publicKey='sb_publishable_89NqMnrNysVre943b1NDuA_8lhSksUZ';
+async function dbRpc(name,args){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),10000);
+ try{
+  const response=await fetch('https://evvdcntejoxrhtnorwhh.supabase.co/rest/v1/rpc/year_end_2026_'+name,{
+   method:'POST',headers:{apikey:publicKey,'Content-Type':'application/json'},
+   body:JSON.stringify(args),signal:controller.signal,cache:'no-store'
+  });
+  const data=await response.json();
+  if(!response.ok)throw Error(data.message||'DB request failed');
+  return data;
+ }finally{clearTimeout(timer)}
+}
+async function loadShared(){
+ const main=document.querySelector('main');
+ main.inert=true;
+ try{
+  const data=await dbRpc('read',{});
+  dbVersion=data.version;
+  for(const [key,value] of Object.entries(data.state)){
+   if(!baseline.has(key))continue;
+   baseline.set(key,value);
+   if(prizeCells.has(key))prizeCells.get(key).textContent=value;
+  }
+  if(rows.childElementCount)render();
+ }catch{
+  el('fileStatus').textContent='DB에 연결하지 못해 파일의 기본 내용을 표시합니다.';
+ }finally{main.inert=false}
+}
+el('dbSave').onclick=()=>{
+ el('editorName').value='';
+ el('editorName').setCustomValidity('');
+ el('nameDialog').showModal();
+};
+el('cancelSave').onclick=()=>el('nameDialog').close();
+el('nameDialog').oncancel=event=>{if(saving)event.preventDefault()};
+el('editorName').oninput=()=>el('editorName').setCustomValidity('');
+el('nameForm').onsubmit=async event=>{
+ event.preventDefault();
+ const input=el('editorName'),editor=input.value.trim();
+ if(!editor){input.setCustomValidity('이름을 입력해 주세요.');input.reportValidity();return}
+ if(saving||!pending.size)return;
+ saving=true;
+ el('cancelSave').disabled=el('confirmSave').disabled=true;
+ try{
+  const data=await dbRpc('save',{base_version:dbVersion,editor,delta:Object.fromEntries(pending)});
+  dbVersion=data.version;
+  for(const [key,value] of pending)baseline.set(key,value);
+  pending.clear();
+  el('fileStatus').textContent=editor+' 님의 변경 사항을 DB에 저장했습니다.';
+ }catch(error){
+  el('fileStatus').textContent=error.message==='year_end_version_conflict'
+   ?'다른 저장본이 있습니다. 수정한 내용을 복사해 둔 뒤 새로고침하여 최신 내용을 확인하세요.'
+   :'DB 저장을 확인하지 못했습니다. 편집 내용은 이 화면에 남아 있습니다.';
+ }finally{
+  saving=false;
+  el('cancelSave').disabled=el('confirmSave').disabled=false;
+  el('nameDialog').close();
+  updateChangeStatus();
+ }
+};
 const fieldLabels={description:'진행 방법',school:'학교 제공',personal:'개인 준비(권장)'};
 function editKey(start){return dateAt(week,day)+'/'+start}
 const rows=el('rows');
@@ -1129,15 +1297,7 @@ rows.oninput=event=>{
  const field=event.target;
  if(!field.matches('textarea[data-field]'))return;
  const row=field.closest('article'),start=Number(row.dataset.start);
- const key=editKey(start),changes=edits.get(key)||{};
- const base=weeks[week][1][day].find(item=>item.start===start);
- const name=field.dataset.field;
- if(field.value===base[name])delete changes[name];
- else changes[name]=field.value;
- if(Object.keys(changes).length)edits.set(key,changes);
- else edits.delete(key);
- updateChangeStatus();
- el('fileStatus').textContent='';
+ changeField('activity/'+editKey(start)+'/'+field.dataset.field,field.value);
 };
 function fieldMarkup(item,field){
  const placeholder = field==='description' ? '활동 진행 방법을 입력하세요'
@@ -1145,26 +1305,6 @@ function fieldMarkup(item,field){
                    : '개인 준비물 없음';
  return '<textarea rows=\"1\" data-field=\"'+field+'\" placeholder=\"'+placeholder+'\" aria-label=\"'+escapeText(item.period+' '+item.title+' '+fieldLabels[field])+'\">'+escapeText(item[field])+'</textarea>';
 }
-el('exportEdits').onclick=async()=>{
- const activities=weeks.flatMap(([start,days],w)=>days.flatMap((items,d)=>items.map(base=>{
-  const date=dateAt(w,d),item=editedActivity(base,date);
-  return {날짜:date,요일:dow[d],교시:item.period,활동명:item.title,세부내용:item.description,학교제공:item.school,개인준비:item.personal};
- })));
- const filename='학년말 프로그램_웹수정본.json';
- const blob=new Blob([JSON.stringify({activities,prizePlan},null,2)],{type:'application/json'});
- const status=el('fileStatus');
- if(window.showSaveFilePicker){
-  try{
-   const handle=await window.showSaveFilePicker({suggestedName:filename,types:[{description:'학년말 프로그램 수정본',accept:{'application/json':['.json']}}]});
-   const stream=await handle.createWritable();await stream.write(blob);await stream.close();
-   status.textContent=handle.name+' 파일을 저장했습니다.';return;
-  }catch(error){if(error.name==='AbortError')return;}
- }
- const url=URL.createObjectURL(blob),link=document.createElement('a');
- link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();
- setTimeout(()=>URL.revokeObjectURL(url),60000);
- status.textContent='다운로드를 요청했습니다. 저장한 JSON 파일을 프로젝트 폴더에 두거나 채팅에 첨부하세요.';
-};
 function escapeText(value){
  return value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('\"','&quot;');
 }
@@ -1286,6 +1426,7 @@ async function checkTime(){
  }
  initialize(networkDate??new Date());
 }
+loadShared();
 checkTime();
 </script>
 </body>
