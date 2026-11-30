@@ -648,7 +648,7 @@ textarea[data-field]:focus-visible {
 #editorName { font: inherit; padding: 6px; border: 1px solid #94a3b8; border-radius: 4px; }
 .dialog-actions { display: flex; justify-content: end; gap: 6px; }
 #dbSave, #confirmSave { background: var(--primary); color: white; }
-#dbSave:disabled { opacity: .55; cursor: default; }
+#dbSave:disabled, #confirmSave:disabled { opacity: .55; cursor: default; }
 #historyDialog { width: min(660px, 94vw); max-height: 80vh; padding: 16px; border: 1px solid var(--border-subtle); border-radius: 6px; color: var(--text-main); }
 #historyDialog::backdrop { background: rgb(15 23 42 / 30%); }
 .history-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
@@ -751,11 +751,11 @@ textarea[data-field]:focus-visible {
   <dialog id="nameDialog" aria-labelledby="nameTitle">
     <form id="nameForm">
       <h2 id="nameTitle">변경 사항 저장</h2>
-      <label for="editorName">수정한 사람 이름</label>
+      <label for="editorName">작성자 이름 (필수)</label>
       <input id="editorName" type="text" required maxlength="60" autofocus>
       <div class="dialog-actions">
         <button class="action" id="cancelSave" type="button">취소</button>
-        <button class="action" id="confirmSave" type="submit">저장</button>
+        <button class="action" id="confirmSave" type="submit" disabled>저장</button>
       </div>
     </form>
   </dialog>
@@ -1260,11 +1260,16 @@ async function loadShared(){
 el('dbSave').onclick=()=>{
  el('editorName').value='';
  el('editorName').setCustomValidity('');
+ el('confirmSave').disabled=true;
  el('nameDialog').showModal();
 };
 el('cancelSave').onclick=()=>el('nameDialog').close();
 el('nameDialog').oncancel=event=>{if(saving)event.preventDefault()};
-el('editorName').oninput=()=>el('editorName').setCustomValidity('');
+el('editorName').oninput=()=>{
+ const input=el('editorName');
+ input.setCustomValidity('');
+ el('confirmSave').disabled=saving||!input.value.trim();
+};
 el('nameForm').onsubmit=async event=>{
  event.preventDefault();
  const input=el('editorName'),editor=input.value.trim();
@@ -1284,7 +1289,7 @@ el('nameForm').onsubmit=async event=>{
    :'DB 저장을 확인하지 못했습니다. 편집 내용은 이 화면에 남아 있습니다.';
  }finally{
   saving=false;
-  el('cancelSave').disabled=el('confirmSave').disabled=false;
+  el('cancelSave').disabled=false;
   el('nameDialog').close();
   updateChangeStatus();
  }
