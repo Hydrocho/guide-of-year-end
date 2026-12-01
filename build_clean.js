@@ -205,13 +205,27 @@ body {
 #grid.weekly { min-width:680px; }
 #grid.weekly tr > th:first-child { width:76px; position:sticky; left:0; background:#f8fafc; z-index:1; }
 #grid.weekly tbody th { font-size:.85rem; white-space:nowrap; }
+.week-date { display:block; width:100%; min-height:28px; padding:2px; border:0; background:transparent; color:inherit; font:inherit; cursor:pointer; }
+.week-date:hover { text-decoration:underline; }
+.week-date:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
 #grid thead th { padding:4px 5px; }
 #grid tbody td { height:auto; padding:2px; vertical-align:middle; }
 #grid:not(.weekly) thead th { padding-block:5px; }
 #grid:not(.weekly) .slot { min-height:30px; padding-block:4px; }
 #grid.weekly tbody tr + tr > * { border-top:1px solid var(--border-subtle); }
-#grid.weekly .chosen-day > * { background:#edf5ff; }
-#grid.weekly .chosen-day > th:first-child { background:#dcecff; color:#174991; box-shadow:inset 3px 0 var(--primary); }
+#grid.weekly .chosen-day { outline:3px solid #245388; outline-offset:-3px; }
+#grid.weekly .chosen-day > th:first-child {
+  background:#dcecff; color:#174991;
+  box-shadow:inset 3px 0 #245388, inset 0 3px #245388, inset 0 -3px #245388;
+}
+#grid.weekly tr:not(.chosen-day) .slot {
+  background:white;
+  color:var(--text-sub);
+  border-color:hsl(var(--hue) 48% calc(var(--light) - 24%));
+}
+#grid.weekly tr:not(.chosen-day) .slot:hover {
+  border-color:hsl(var(--hue) 58% 40%);
+}
 .date-header-group {
   flex-wrap:wrap;
   display: flex;
@@ -804,8 +818,8 @@ textarea[data-field]:focus-visible {
       <div class="bar">
         <div class="date-header-group">
           <div class="schedule-mode" role="group" aria-label="시간표 보기">
-            <label><input type="radio" name="schedule-mode" value="daily" checked aria-controls="grid"><span>일일</span></label>
-            <label><input type="radio" name="schedule-mode" value="weekly" aria-controls="grid"><span>주간</span></label>
+            <label><input type="radio" name="schedule-mode" value="daily" aria-controls="grid"><span>일일</span></label>
+            <label><input type="radio" name="schedule-mode" value="weekly" checked aria-controls="grid"><span>주간</span></label>
           </div>
           <h2 id="range" aria-live="polite"></h2>
         </div>
@@ -1488,7 +1502,7 @@ for(const [title,adjacent] of [...neighbours].sort((a,b)=>b[1].size-a[1].size)){
  while(used.has(tone))tone++;
  scheduleTones.set(title,tone);
 }
-let weeklyView=false;
+let weeklyView=document.querySelector('.schedule-mode input:checked').value==='weekly';
 document.querySelector('.schedule-mode').onchange=event=>{
  weeklyView=event.target.value==='weekly';
  if(el('grid').rows.length)renderTimetable();
@@ -1496,7 +1510,11 @@ document.querySelector('.schedule-mode').onchange=event=>{
 function timetableRow(d){
  const items=weeks[week][1][d]||[];
  const iso=dateAt(week,d),label=Number(iso.slice(5,7))+'/'+Number(iso.slice(8))+' ('+dow[d]+')';
- let cells=weeklyView?'<th scope="row">'+label+'</th>':'';
+ let cells='';
+ if(weeklyView){
+  const dateControl=items.length?'<button type="button" class="week-date" data-day="'+d+'" data-period="'+items[0].start+'" aria-pressed="'+(d===day)+'" aria-label="'+label+' 첫 교시 활동 보기">'+label+'</button>':label;
+  cells='<th scope="row">'+dateControl+'</th>';
+ }
  let next=1;
  for(const item of items){
   cells+='<td class="empty">–</td>'.repeat(item.start-next);
@@ -1517,6 +1535,7 @@ function renderTimetable(){
  grid.innerHTML='<thead><tr>'+(weeklyView?'<th scope="col">날짜</th>':'')+headings+'</tr></thead><tbody>'
   +(weeklyView?dow.map((_,d)=>timetableRow(d)).join(''):timetableRow(day))+'</tbody>';
 }
+const areaStyles={'예술(A)':'creative','독서·예술(R·A)':'creative','스포츠(S)':'event','연계 활동':'event','공휴일':'holiday'};
 function render(){
  updateChangeStatus();
  const dailyEntries=weeks[week][1];
@@ -1527,10 +1546,8 @@ function render(){
  el('dayTitle').textContent='교시별 활동 안내'+(week===1 && day<2?' · 지필평가':'');
  el('rows').innerHTML=dailyEntries[day].map(base=>{
   const e=editedActivity(base,iso);
-  const typeTag = e.type === 'creative' ? '<span class=\"tag tag-creative\"><span class=\"tag-dot\"></span>창의·체험</span>'
-               : e.type === 'event' ? '<span class=\"tag tag-event\"><span class=\"tag-dot\"></span>행사·특강</span>'
-               : e.type === 'holiday' ? '<span class=\"tag tag-holiday\"><span class=\"tag-dot\"></span>공휴일</span>'
-               : '<span class=\"tag tag-default\"><span class=\"tag-dot\"></span>일반 활동</span>';
+  const badgeStyle=areaStyles[e.area]||'default';
+  const typeTag='<span class="tag tag-'+badgeStyle+'"><span class="tag-dot"></span>'+escapeText(e.area)+'</span>';
   return '<article tabindex=\"-1\" data-start=\"'+e.start+'\" id=\"item-'+e.start+'\" class=\"row '+(active===e.start?'selected':'')+'\">'
    +'<div class=\"period\">'
      +'<div class=\"period-pill\">'+escapeText(e.period)+'</div>'
@@ -1568,7 +1585,7 @@ el('grid').onclick=e=>{
  const btn=e.target.closest('button');if(!btn)return;
  touched=true;day=Number(btn.dataset.day);active=Number(btn.dataset.period||0);render();
  const target=active?el('item-'+active):el('details');target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});
- const ruleButton=target.querySelector('[data-rule]');
+ const ruleButton=btn.matches('.slot')&&target.querySelector('[data-rule]');
  if(ruleButton){ruleButton.focus({preventScroll:true});showRules(ruleButton.dataset.rule)}
 };
 function initialize(date){
