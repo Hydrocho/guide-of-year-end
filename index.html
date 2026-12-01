@@ -185,7 +185,24 @@ body {
   flex-wrap: wrap;
   margin-bottom: 14px;
 }
+.schedule-mode { display:inline-flex; flex:none; padding:2px; border:1px solid var(--border-subtle); border-radius:7px; background:#eef2f6; }
+.schedule-mode label { position:relative; cursor:pointer; }
+.schedule-mode input { position:absolute; width:1px; height:1px; opacity:0; }
+.schedule-mode span { display:block; padding:4px 8px; border-radius:4px; color:var(--text-sub); font-size:.82rem; font-weight:600; }
+.schedule-mode input:checked + span { background:#fff; color:#075985; box-shadow:0 1px 3px #bbc5ce; }
+.schedule-mode input:focus-visible + span { outline:2px solid var(--primary); }
+#grid.weekly { min-width:680px; }
+#grid.weekly tr > th:first-child { width:76px; position:sticky; left:0; background:#f8fafc; z-index:1; }
+#grid.weekly tbody th { font-size:.85rem; white-space:nowrap; }
+#grid thead th { padding:4px 5px; }
+#grid tbody td { height:auto; padding:2px; vertical-align:middle; }
+#grid:not(.weekly) thead th { padding-block:5px; }
+#grid:not(.weekly) .slot { min-height:30px; padding-block:4px; }
+#grid.weekly tbody tr + tr > * { border-top:1px solid var(--border-subtle); }
+#grid.weekly .chosen-day > * { background:#edf5ff; }
+#grid.weekly .chosen-day > th:first-child { background:#dcecff; color:#174991; box-shadow:inset 3px 0 var(--primary); }
 .date-header-group {
+  flex-wrap:wrap;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -285,11 +302,10 @@ tbody td:last-child {
 }
 .slot {
   width: 100%;
-  height: 100%;
-  min-height: 52px;
-  border-radius: 9px;
+  min-height: 26px;
+  border-radius: 4px;
   border: 1px solid transparent;
-  padding: 8px 6px;
+  padding: 2px 4px;
   font-size: 0.9rem;
   font-weight: 600;
   line-height: 1.35;
@@ -302,55 +318,27 @@ tbody td:last-child {
   text-align: center;
 }
 .slot {
-  background: #f0f7ff;
-  color: #0369a1;
-  border-color: #bae6fd;
+  --hue:209;
+  --light:95%;
+  background:hsl(var(--hue) 66% var(--light));
+  color:hsl(var(--hue) 59% 24%);
+  border-color:hsl(var(--hue) 42% 76%);
+  flex-wrap:wrap;
+  column-gap:6px;
 }
-.slot:hover {
-  background: #e0f2fe;
-  transform: translateY(-1px);
-  box-shadow: 0 3px 8px rgba(3, 105, 161, 0.15);
-}
+.slot.reading { --hue:170; }
+.slot.screening { --hue:38; }
+.slot.creative { --hue:268; }
+.slot.event { --hue:148; }
+.slot.sport { --hue:19; }
+.slot.holiday { --hue:343; }
+.slot.tone-1 { --light:84%; }
+.slot.tone-2 { --light:90%; }
+.slot:hover { border-color:currentColor; }
 .slot[aria-pressed="true"] {
-  background: #0284c7;
-  color: white;
-  border-color: #0369a1;
-  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);
-  transform: translateY(-1px);
-}
-.slot.creative {
-  background: var(--creative-bg);
-  color: var(--creative-text);
-  border-color: var(--creative-border);
-}
-.slot.creative:hover {
-  background: #f3e8ff;
-  transform: translateY(-1px);
-  box-shadow: 0 3px 8px rgba(124, 58, 237, 0.15);
-}
-.slot.creative[aria-pressed="true"] {
-  background: #7c3aed;
-  color: white;
-  border-color: #6d28d9;
-  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.35);
-  transform: translateY(-1px);
-}
-.slot.event {
-  background: var(--event-bg);
-  color: var(--event-text);
-  border-color: var(--event-border);
-}
-.slot.event:hover {
-  background: #dcfce7;
-  transform: translateY(-1px);
-  box-shadow: 0 3px 8px rgba(22, 163, 74, 0.15);
-}
-.slot.event[aria-pressed="true"] {
-  background: #16a34a;
-  color: white;
-  border-color: #15803d;
-  box-shadow: 0 4px 14px rgba(22, 163, 74, 0.35);
-  transform: translateY(-1px);
+  background:hsl(var(--hue) 55% 33%);
+  color:white;
+  border-color:hsl(var(--hue) 55% 24%);
 }
 .slot.empty, td.empty {
   color: #cbd5e1;
@@ -804,11 +792,9 @@ textarea[data-field]:focus-visible {
     <div class="agenda">
       <div class="bar">
         <div class="date-header-group">
-          <div class="calendar-icon-chip">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10"></circle>
-              <polyline points="12 6 12 12 16 14"></polyline>
-            </svg>
+          <div class="schedule-mode" role="group" aria-label="시간표 보기">
+            <label><input type="radio" name="schedule-mode" value="daily" checked aria-controls="grid"><span>일일</span></label>
+            <label><input type="radio" name="schedule-mode" value="weekly" aria-controls="grid"><span>주간</span></label>
           </div>
           <h2 id="range" aria-live="polite"></h2>
         </div>
@@ -2426,17 +2412,69 @@ rows.addEventListener('click',event=>{
  const button=event.target.closest('button[data-rule]');
  if(button)showRules(button.dataset.rule);
 });
+function scheduleCategory(item){
+ if(item.title==='독서활동')return 'reading';
+ if(/시청|영화 감상/.test(item.title))return 'screening';
+ if(/미니올림픽|스포츠|AI모션 트레이닝/.test(item.title))return 'sport';
+ return item.type||'study';
+}
+// Assign each activity one shade across dates, accounting for its same-category neighbours.
+const neighbours=new Map(),scheduleTones=new Map();
+for(const [,days] of weeks){
+ for(const items of days){
+  let previous;
+  for(const item of items){
+   if(!neighbours.has(item.title))neighbours.set(item.title,new Set());
+   if(previous && previous.title!==item.title && scheduleCategory(previous)===scheduleCategory(item)){
+    neighbours.get(item.title).add(previous.title);
+    neighbours.get(previous.title).add(item.title);
+   }
+   previous=item;
+  }
+ }
+}
+for(const [title,adjacent] of [...neighbours].sort((a,b)=>b[1].size-a[1].size)){
+ const used=new Set([...adjacent].map(name=>scheduleTones.get(name)));
+ let tone=0;
+ while(used.has(tone))tone++;
+ scheduleTones.set(title,tone);
+}
+let weeklyView=false;
+document.querySelector('.schedule-mode').onchange=event=>{
+ weeklyView=event.target.value==='weekly';
+ if(el('grid').rows.length)renderTimetable();
+};
+function timetableRow(d){
+ const items=weeks[week][1][d]||[];
+ const iso=dateAt(week,d),label=Number(iso.slice(5,7))+'/'+Number(iso.slice(8))+' ('+dow[d]+')';
+ let cells=weeklyView?'<th scope="row">'+label+'</th>':'';
+ let next=1;
+ for(const item of items){
+  cells+='<td class="empty">–</td>'.repeat(item.start-next);
+  const selected=d===day&&active===item.start;
+  const range=item.span>1?item.start+'~'+(item.start+item.span-1)+'교시':'';
+  const style=scheduleCategory(item)+' tone-'+scheduleTones.get(item.title);
+  cells+='<td colspan="'+item.span+'"><button class="slot '+style+'" data-day="'+d+'" data-period="'+item.start+'" aria-pressed="'+selected+'" aria-label="'+label+' '+escapeText((range||item.period)+' '+item.title)+'">'+escapeText(item.title)+'</button></td>';
+  next=item.start+item.span;
+ }
+ cells+=items.length?'<td class="empty">–</td>'.repeat(8-next):'<td colspan="7" class="empty">일정 없음</td>';
+ return '<tr'+(d===day?' class="chosen-day"':'')+'>'+cells+'</tr>';
+}
+function renderTimetable(){
+ const grid=el('grid');
+ grid.classList.toggle('weekly',weeklyView);
+ grid.setAttribute('aria-label',weeklyView?'주간 시간표':'일일 시간표');
+ const headings=Array.from({length:7},(_,i)=>'<th scope="col">'+(i+1)+'교시</th>').join('');
+ grid.innerHTML='<thead><tr>'+(weeklyView?'<th scope="col">날짜</th>':'')+headings+'</tr></thead><tbody>'
+  +(weeklyView?dow.map((_,d)=>timetableRow(d)).join(''):timetableRow(day))+'</tbody>';
+}
 function render(){
  updateChangeStatus();
- const dailyEntries=weeks[week][1],items=dailyEntries[day];
+ const dailyEntries=weeks[week][1];
  const iso=dateAt(week,day);
  el('range').textContent=iso.slice(0,4)+'년 '+Number(iso.slice(5,7))+'월 '+Number(iso.slice(8))+'일 ('+dow[day]+')';
  renderCalendar();
- const headers=Array.from({length:7},(_,i)=>'<th scope="col">'+(i+1)+'교시</th>').join('');
- const activities=items.map(item=>'<td colspan="'+item.span+'"><button class="slot '+item.type+'" data-day="'+day+'" data-period="'+item.start+'" aria-pressed="'+(active===item.start)+'" aria-label="'+escapeText(item.period)+' '+escapeText(item.title)+'">'+escapeText(item.title)+'</button></td>').join('');
- const last=items[items.length-1];
- const emptyCells='<td class="empty">–</td>'.repeat(8-last.start-last.span);
- el('grid').innerHTML='<thead><tr>'+headers+'</tr></thead><tbody><tr>'+activities+emptyCells+'</tr></tbody>';
+ renderTimetable();
  el('dayTitle').textContent='교시별 활동 안내'+(week===1 && day<2?' · 지필평가':'');
  el('rows').innerHTML=dailyEntries[day].map(base=>{
   const e=editedActivity(base,iso);
