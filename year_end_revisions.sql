@@ -35,7 +35,7 @@ begin
     raise exception 'Invalid year-end revision' using errcode = '22023';
   end if;
   if exists (select 1 from jsonb_each(delta) as field
-    where field.key !~ '^(activity/20[0-9]{2}-[0-9]{2}-[0-9]{2}/[1-7]/(description|school|personal)|prize/(0/([0-9]|1[01])|1/([0-9]|1[0-6]))/[0-4])$'
+    where field.key !~ '^(activity/20[0-9]{2}-[0-9]{2}-[0-9]{2}/[1-7]/(description|school|personal)|rule/(bottle|curling|bounce|rolling|cham|rps)/(title|goal|note|video|teams|record|methodText|operationsText|label[0-3]|fact[0-3]|step[0-5]|common[0-4])|prize/(0/([0-9]|1[01])|1/([0-9]|1[0-6]))/[0-4])$'
        or jsonb_typeof(field.value) <> 'string'
        or length(field.value #>> '{}') > 16000) then
     raise exception 'Invalid year-end field' using errcode = '22023';

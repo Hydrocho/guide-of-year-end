@@ -11,7 +11,14 @@ $$;
 
 create function public.year_end_2026_detail(target_version bigint)
 returns jsonb language sql stable security definer set search_path = '' as $$
-  select jsonb_object_agg(c.key, jsonb_build_object('before', p.state -> c.key, 'after', c.value))
+  select jsonb_object_agg(c.key, jsonb_build_object('before', p.state -> c.key, 'after', c.value)
+    || case when c.key ~ '^rule/[^/]+/(methodText|operationsText)$' and not (coalesce(p.state,'{}') ? c.key)
+       then jsonb_build_object('legacy', coalesce((
+         select jsonb_object_agg(k,v) from jsonb_each(p.state) as old(k,v)
+         where split_part(k,'/',2) = split_part(c.key,'/',2) and k like 'rule/%'
+           and case split_part(c.key,'/',3) when 'methodText' then split_part(k,'/',3) ~ '^step[0-9]+$'
+               else split_part(k,'/',3) ~ '^(common[0-9]+|record)$' end
+       ), '{}'::jsonb)) else '{}'::jsonb end)
   from year_end_2026.revisions r
   left join year_end_2026.revisions p on p.version = r.version - 1
   cross join lateral jsonb_each(r.changes) c

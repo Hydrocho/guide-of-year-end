@@ -7,6 +7,7 @@ if (!match) {
   process.exit(1);
 }
 const weeksBlock = match[1];
+const olympicRules = JSON.parse(fs.readFileSync('olympic-rules.json', 'utf8'));
 
 const cleanHtml = `<!doctype html>
 <html lang="ko">
@@ -659,6 +660,37 @@ textarea[data-field]:focus-visible {
 #historyDialog dl { margin:0; display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 10px; }
 #historyDialog dt { color:var(--text-sub); }
 #historyDialog dd { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+#rulesDialog { width:min(600px,94vw); max-height:85vh; padding:0; border:1px solid var(--border-subtle); border-radius:12px; color:var(--text-main); }
+#rulesDialog::backdrop { background:rgb(15 23 42 / 40%); }
+.rules-head { position:sticky; top:0; display:flex; align-items:center; justify-content:space-between; gap:8px; background:white; padding:12px 18px; border-bottom:1px solid var(--border-subtle); }
+.rules-head h2 { margin:0; font-size:1.2rem; }
+.rules-body { padding:0 18px 16px; }
+.rules-goal { border-left:3px solid #317067; padding-left:10px; font-weight:650; }
+.rules-body dl { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; background:#f1f6f5; padding:10px 12px; }
+.rules-body dt { font-weight:650; color:#315f58; }
+.rules-body dd { margin:0; }
+.rules-body h3 { font-size:1rem; margin:16px 0 4px; }
+.rules-body ol { margin:4px 0; padding-left:1.6em; }
+.rules-body li { padding:3px 0; }
+.rules-body img { display:block; width:min(100%,360px); height:auto; }
+.rule-edit-tip { margin:8px 18px; font-size:.82rem; color:var(--text-sub); }
+#rulesDialog [contenteditable] { cursor:text; white-space:pre-wrap; overflow-wrap:anywhere; min-height:1.4em; }
+#rulesDialog [contenteditable]:hover { background:#edf4f3; }
+#rulesDialog [contenteditable]:focus { outline:2px solid #317067; outline-offset:1px; background:white; }
+#ruleName { display:inline-block; min-width:2em; }
+.rules-body footer { margin-top:14px; font-size:.8rem; color:var(--text-sub); }
+.rules-text { display:block; width:100%; box-sizing:border-box; field-sizing:content; min-height:6em; padding:8px; border:1px solid var(--border-subtle); border-radius:4px; font:inherit; color:inherit; line-height:1.55; resize:vertical; }
+.rules-text:focus { outline:2px solid #317067; outline-offset:1px; }
+.rules-link {
+  display:inline-flex; align-items:center; gap:6px; min-height:32px;
+  padding:4px 12px; border:1px solid #20554c; border-radius:5px;
+  background:#28665b; color:white; font:inherit; font-size:.85rem;
+  font-weight:650; white-space:nowrap; cursor:pointer;
+}
+.rules-link:hover { background:#20554c; }
+.rules-link:active { background:#173e38; }
+.rules-link:focus-visible { outline:3px solid #2675ae; outline-offset:2px; }
+@media (pointer:coarse) { .rules-link { min-height:44px; } }
 
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
@@ -758,6 +790,11 @@ textarea[data-field]:focus-visible {
         <button class="action" id="confirmSave" type="submit" disabled>저장</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="rulesDialog" aria-labelledby="rulesTitle">
+    <div class="rules-head"><h2 id="rulesTitle"><span id="ruleName" contenteditable="plaintext-only" aria-label="종목명"></span> 규칙</h2><button id="rulesClose" class="action" autofocus>닫기</button></div>
+    <p class="rule-edit-tip">내용을 클릭해 수정한 뒤, 창을 닫고 상단의 DB 저장을 눌러 주세요.</p>
+    <div class="rules-body" id="rulesBody"></div>
   </dialog>
   <dialog id="historyDialog" aria-labelledby="historyTitle">
     <div class="history-head"><h2 id="historyTitle">DB 수정 목록</h2><button class="action" id="historyClose">닫기</button></div>
@@ -1135,6 +1172,72 @@ document.querySelectorAll('#prizes table').forEach((table,t)=>{
   });
  });
 });
+const olympicRules=${JSON.stringify(olympicRules)};
+function ruleBody(rule){
+ const shared=rule.teamDuel
+  ? '<h3>반 편성 및 이동</h3><p>당일 출석 인원을 반으로 나눠 절반은 자기 반에 남고 절반은 대결 반으로 이동합니다. 인원이 부족한 반은 부족한 수만큼 재참여할 학생을 정합니다. 재참여 학생은 첫 대결 뒤 맨 뒤에 서며, 한 사람당 최대 두 번 참여합니다.</p>'
+  : '<section><h3>공통 운영 순서와 기록 인정 기준</h3><ol><li>조를 편성하고 같은 도구와 규칙으로 20분간 연습합니다.</li><li>조별 예선에서 대표를 선발합니다. 개인 종목은 조마다 1명을 뽑습니다.</li><li>대표들이 학급 결선(10분)에 참여합니다. 예선은 대표 선발용이며 최종 기록은 결선에서 정합니다.</li><li>기록 인증(10분) 동안 학급 최고 기록과 영상을 함께 제출합니다.</li><li>10개 학급의 기록을 비교해 종목별로 시상합니다.'+(rule.awardMinutes?' 시상 시간은 5분입니다.':'')+'</li></ol><p>결선은 시작부터 끝까지 편집 없이 촬영합니다. 규칙을 위반하거나 성공 여부와 최종 기록이 영상으로 확인되지 않으면 공식 기록으로 인정하지 않습니다. 인증 영상을 기한 내 올리지 않으면 기권입니다.</p></section>';
+ return '<p class="rules-goal">'+rule.goal+'</p><dl>'+rule.facts.map(([key,value])=>'<dt>'+key+'</dt><dd>'+value+'</dd>').join('')+'</dl>'
+  +(rule.note?'<p>'+rule.note+'</p>':'')+'<h3>경기 방법</h3><ol>'+rule.steps.map(step=>'<li>'+step+'</li>').join('')+'</ol>'
+  +(rule.diagram?'<section><h3>책상 6개 배치도</h3><img src="olympic-curling-setup.png" alt="책상의 옆면끼리 연결하고 의자를 넣는 쪽을 같은 방향으로 맞춘 배치도. 빨간 선은 출발선, 파란 선은 목표선입니다."></section>':'')
+  +(rule.video?'<h3>영상 인증</h3><p>'+rule.video+'</p>':'')+shared
+  +(rule.reference?'<p><a href="'+rule.reference+'" target="_blank" rel="noopener noreferrer">경기 방식 참고 영상 보기</a></p>':'')
+  +'<footer>미니 올림픽 규칙 · '+rule.page+'</footer>';
+}
+const ruleTemplates=new Map();
+const groupedRules=new Map();
+function groupText(parts,values){
+ return parts.map(({key,prefix})=>prefix+(values.get(key)??'')).join('\\n');
+}
+for(const rule of Object.values(olympicRules)){
+ const template=document.createElement('template');
+ template.innerHTML=ruleBody(rule);
+ const register=(field,label,value)=>{
+  const key='rule/'+rule.id+'/'+field;
+  baseline.set(key,value);
+  historyLabels.set(key,'경기 규칙 · '+rule.title+' · '+label);
+  return key;
+ };
+ register('title','종목명',rule.title);
+ const mark=(node,field,label)=>{
+  if(!node)return;
+  node.dataset.ruleField=register(field,label,node.textContent);
+  node.setAttribute('aria-label',label);
+ };
+ const body=template.content;
+ mark(body.querySelector('.rules-goal'),'goal','경기 목표');
+ body.querySelectorAll('dt').forEach((dt,i)=>{
+  mark(dt,'label'+i,'기본 정보 '+(i+1)+' 항목명');
+  mark(dt.nextElementSibling,'fact'+i,rule.facts[i][0]);
+ });
+ body.querySelectorAll('ol > li').forEach(node=>{
+  const list=node.parentElement,common=list.parentElement?.tagName==='SECTION';
+  const i=Array.from(list.children).indexOf(node);
+  mark(node,(common?'common':'step')+i,(common?'운영 순서 ':'경기 방법 ')+(i+1));
+ });
+ if(rule.note)mark(body.querySelector('dl + p'),'note','안내');
+ if(rule.video)mark(body.querySelector('h3 + p'),'video','영상 인증');
+ if(rule.teamDuel)mark(body.querySelector('h3 + p'),'teams','반 편성 및 이동');
+ mark(body.querySelector('section ol + p'),'record','기록 인정 기준');
+ for(const list of body.querySelectorAll('ol')){
+  const common=list.parentElement?.tagName==='SECTION';
+  const label=common?'공통 운영 순서와 기록 인정 기준':'경기 방법';
+  const parts=Array.from(list.children,(li,i)=>({key:li.dataset.ruleField,prefix:(i+1)+'. '}));
+  if(common){
+   const record=list.nextElementSibling;
+   parts.push({key:record.dataset.ruleField,prefix:'\\n'});
+   record.remove();
+  }
+  const key=register(common?'operationsText':'methodText',label,groupText(parts,baseline));
+  groupedRules.set(key,parts);
+  const box=document.createElement('textarea');
+  box.className='rules-text';
+  box.dataset.ruleField=key;
+  box.setAttribute('aria-label',label);
+  list.replaceWith(box);
+ }
+ ruleTemplates.set(rule.id,template);
+}
 const originalValues=new Map(baseline);
 const historyDate=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'medium',timeStyle:'medium'});
 let historyRequest=0,historyCursor=null,hasMore=false,selectedEntry;
@@ -1167,7 +1270,10 @@ async function showHistoryDetail(record,button){
   for(const [key,change] of Object.entries(changes)){
    const heading=document.createElement('h3'),values=document.createElement('dl');
    heading.textContent=historyLabels.get(key)??key;
-   for(const [label,value] of [['수정 전',change.before??originalValues.get(key)],['수정 후',change.after]]){
+   const previous=change.legacy&&groupedRules.has(key)
+    ?groupText(groupedRules.get(key),new Map([...originalValues,...Object.entries(change.legacy)]))
+    :change.before??originalValues.get(key);
+   for(const [label,value] of [['수정 전',previous],['수정 후',change.after]]){
     const term=document.createElement('dt'),description=document.createElement('dd');
     term.textContent=label;
     description.textContent=value==null?'기록 없음':value||'(빈 값)';
@@ -1251,6 +1357,9 @@ async function loadShared(){
    if(!baseline.has(key))continue;
    baseline.set(key,value);
    if(prizeCells.has(key))prizeCells.get(key).textContent=value;
+  }
+  for(const [key,parts] of groupedRules){
+   if(!Object.hasOwn(data.state,key))baseline.set(key,groupText(parts,baseline));
   }
   if(rows.childElementCount)render();
  }catch{
@@ -1341,6 +1450,31 @@ el('calendarDays').onclick=event=>{
  render();
  el('calendarDays').querySelector('[aria-pressed=\"true\"]').focus({preventScroll:true});
 };
+function showRules(title){
+ const rule=olympicRules[title];
+ if(!rule)return;
+ const titleField=el('ruleName');
+ titleField.dataset.ruleField='rule/'+rule.id+'/title';
+ titleField.textContent=currentValue(titleField.dataset.ruleField);
+ const content=ruleTemplates.get(rule.id).content.cloneNode(true);
+ for(const field of content.querySelectorAll('[data-rule-field]')){
+  const value=currentValue(field.dataset.ruleField);
+  if(field.tagName==='TEXTAREA')field.value=value;
+  else{field.contentEditable='plaintext-only';field.textContent=value}
+ }
+ el('rulesBody').replaceChildren(content);
+ el('rulesDialog').showModal();
+ el('rulesDialog').scrollTop=0;
+}
+el('rulesDialog').addEventListener('input',event=>{
+ const field=event.target.closest('[data-rule-field]');
+ if(field)changeField(field.dataset.ruleField,field.tagName==='TEXTAREA'?field.value:field.innerText);
+});
+el('rulesClose').onclick=()=>el('rulesDialog').close();
+rows.addEventListener('click',event=>{
+ const button=event.target.closest('button[data-rule]');
+ if(button)showRules(button.dataset.rule);
+});
 function render(){
  updateChangeStatus();
  const dailyEntries=weeks[week][1],items=dailyEntries[day];
@@ -1367,6 +1501,7 @@ function render(){
      +'<div class=\"row-title-bar\">'
        +'<strong class=\"row-title\">'+escapeText(e.title)+'</strong>'
        +typeTag
+       +(olympicRules[e.title]?'<button class="rules-link" type="button" data-rule="'+escapeText(e.title)+'" aria-haspopup="dialog" aria-controls="rulesDialog"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2h8l4 4v12H4z M12 2v5h4 M7 10h6 M7 13h6"/></svg>경기 규칙 열기<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></button>':'')
      +'</div>'
      +'<div class=\"desc-box\">'
        +fieldMarkup(e,'description')
@@ -1395,6 +1530,8 @@ el('grid').onclick=e=>{
  const btn=e.target.closest('button');if(!btn)return;
  touched=true;day=Number(btn.dataset.day);active=Number(btn.dataset.period||0);render();
  const target=active?el('item-'+active):el('details');target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});
+ const ruleButton=target.querySelector('[data-rule]');
+ if(ruleButton){ruleButton.focus({preventScroll:true});showRules(ruleButton.dataset.rule)}
 };
 function initialize(date){
  if(touched)return;
