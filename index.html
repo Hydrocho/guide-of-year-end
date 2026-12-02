@@ -352,7 +352,8 @@ tbody td:last-child {
 .slot[aria-pressed="true"] {
   background:hsl(var(--hue) 55% 33%);
   color:white;
-  border-color:hsl(var(--hue) 55% 24%);
+  border-color:hsl(var(--hue) 65% 16%);
+  box-shadow:inset 0 0 0 2px hsl(var(--hue) 65% 16%);
 }
 .slot.empty, td.empty {
   color: #cbd5e1;
@@ -407,10 +408,10 @@ tbody td:last-child {
   padding: 4px 8px;
   scroll-margin: 12px;
 }
-.row + .row { border-top: 1px solid var(--border-subtle); }
+#rows > .row + .row { border-top: 2px solid #b6c4d4; }
 .row.selected {
   background: #f5f9ff;
-  box-shadow: inset 3px 0 var(--primary);
+  box-shadow: inset 0 0 0 3px var(--primary);
 }
 .period {
   display: flex;
@@ -640,7 +641,7 @@ textarea[data-field]:focus-visible {
 #nameDialog::backdrop { background: rgb(15 23 42 / 30%); }
 #nameForm { display: grid; gap: 10px; }
 #nameTitle { font-size: 1.1rem; margin: 0; }
-#editorName { font: inherit; padding: 6px; border: 1px solid #94a3b8; border-radius: 4px; }
+#editorName, #savePassword { font: inherit; padding: 6px; border: 1px solid #94a3b8; border-radius: 4px; }
 .dialog-actions { display: flex; justify-content: end; gap: 6px; }
 #dbSave, #confirmSave { background: var(--primary); color: white; }
 #dbSave:disabled, #confirmSave:disabled { opacity: .55; cursor: default; }
@@ -787,6 +788,9 @@ textarea[data-field]:focus-visible {
       <h2 id="nameTitle">변경 사항 저장</h2>
       <label for="editorName">작성자 이름 (필수)</label>
       <input id="editorName" type="text" required maxlength="60" autofocus>
+      <label for="savePassword">저장 암호 (필수)</label>
+      <input id="savePassword" type="password" inputmode="numeric" required autocomplete="off" aria-describedby="passwordHint">
+      <small id="passwordHint" role="alert" hidden>암호가 틀렸습니다. 힌트: 부장 교사 전화번호</small>
       <div class="dialog-actions">
         <button class="action" id="cancelSave" type="button">취소</button>
         <button class="action" id="confirmSave" type="submit" disabled>저장</button>
@@ -2213,11 +2217,12 @@ function changeField(key,value){
  el('fileStatus').textContent='';
  updateChangeStatus();
 }
+const fieldLabels={description:'진행 방법',school:'학교 제공',personal:'학생 개인 준비',teacher:'교사 개인 준비'};
 weeks.forEach(([,days],w)=>days.forEach((items,d)=>items.forEach(item=>{
- for(const field of ['description','school','personal']){
+ for(const field of Object.keys(fieldLabels)){
   const date=dateAt(w,d),key='activity/'+date+'/'+item.start+'/'+field;
-  baseline.set(key,item[field]);
-  historyLabels.set(key,[date,item.period,item.title,{description:'진행 방법',school:'학교 제공',personal:'개인 준비'}[field]].join(' · '));
+  baseline.set(key,item[field]??(field==='teacher'?'교사 개인 도장':''));
+  historyLabels.set(key,[date,item.period,item.title,fieldLabels[field]].join(' · '));
  }
 })));
 document.querySelectorAll('#prizes table').forEach((table,t)=>{
@@ -2490,7 +2495,7 @@ el('historyClose').onclick=()=>historyDialog.close();
 historyDialog.onclose=()=>{historyRequest++};
 function editedActivity(item,date){
  const result={...item};
- for(const field of ['description','school','personal']){
+ for(const field of Object.keys(fieldLabels)){
   result[field]=currentValue('activity/'+date+'/'+item.start+'/'+field);
  }
  return result;
@@ -2538,45 +2543,68 @@ async function loadShared(){
 }
 el('dbSave').onclick=()=>{
  el('editorName').value='';
+ el('savePassword').value='';
+ el('passwordHint').hidden=true;
  el('editorName').setCustomValidity('');
  el('confirmSave').disabled=true;
  el('nameDialog').showModal();
 };
+el('nameDialog').onclose=()=>{el('savePassword').value=''};
 el('cancelSave').onclick=()=>el('nameDialog').close();
 el('nameDialog').oncancel=event=>{if(saving)event.preventDefault()};
-el('editorName').oninput=()=>{
+el('nameForm').oninput=()=>{
  const input=el('editorName');
  input.setCustomValidity('');
- el('confirmSave').disabled=saving||!input.value.trim();
+ el('confirmSave').disabled=saving||!input.value.trim()||!el('savePassword').value;
 };
 el('nameForm').onsubmit=async event=>{
  event.preventDefault();
  const input=el('editorName'),editor=input.value.trim();
  if(!editor){input.setCustomValidity('이름을 입력해 주세요.');input.reportValidity();return}
  if(saving||!pending.size)return;
+ const password=el('savePassword');
+ if(!password.value)return;
+ el('passwordHint').hidden=true;
  saving=true;
  el('cancelSave').disabled=el('confirmSave').disabled=true;
  try{
-  const data=await dbRpc('save',{base_version:dbVersion,editor,delta:Object.fromEntries(pending)});
+  const data=await dbRpc('save',{base_version:dbVersion,editor,delta:Object.fromEntries(pending),save_password:password.value});
   dbVersion=data.version;
   for(const [key,value] of pending)baseline.set(key,value);
   pending.clear();
   el('fileStatus').textContent=editor+' 님의 변경 사항을 DB에 저장했습니다.';
  }catch(error){
+  if(error.message==='year_end_invalid_password'){
+   password.value='';
+   el('passwordHint').hidden=false;
+   password.focus();
+   return;
+  }
   el('fileStatus').textContent=error.message==='year_end_version_conflict'
    ?'다른 저장본이 있습니다. 수정한 내용을 복사해 둔 뒤 새로고침하여 최신 내용을 확인하세요.'
    :'DB 저장을 확인하지 못했습니다. 편집 내용은 이 화면에 남아 있습니다.';
  }finally{
   saving=false;
   el('cancelSave').disabled=false;
-  el('nameDialog').close();
+  if(el('passwordHint').hidden)el('nameDialog').close();
   updateChangeStatus();
  }
 };
-const fieldLabels={description:'진행 방법',school:'학교 제공',personal:'개인 준비(권장)'};
 function editKey(start){return dateAt(week,day)+'/'+start}
 const rows=el('rows');
-rows.onfocusin=()=>{touched=true};
+function selectActivityRow(event){
+ const row=event.target.closest('article[data-start]');
+ if(!row)return;
+ touched=true;
+ const start=Number(row.dataset.start);
+ if(active===start)return;
+ active=start;
+ rows.querySelector('.row.selected')?.classList.remove('selected');
+ row.classList.add('selected');
+ renderTimetable();
+}
+rows.addEventListener('focusin',selectActivityRow);
+rows.addEventListener('click',selectActivityRow);
 rows.oninput=event=>{
  const field=event.target;
  if(!field.matches('textarea[data-field]'))return;
@@ -2740,13 +2768,14 @@ function render(){
        +'</b>'
        +fieldMarkup(e,'school')
      +'</div>'
-     +'<div class="sup-card personal-card">'
+     +['personal','teacher'].map(field=>
+      '<div class="sup-card personal-card">'
        +'<b class="sup-label">'
          +'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>'
-         +'개인 준비(권장)'
+         +fieldLabels[field]
        +'</b>'
-       +fieldMarkup(e,'personal')
-     +'</div>'
+       +fieldMarkup(e,field)
+     +'</div>').join('')
    +'</div>'
    +'</article>';
  }).join('');

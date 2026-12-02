@@ -21,13 +21,16 @@ language sql stable security definer set search_path = '' as $$
   ), '{"version":0,"state":{}}'::jsonb)
 $$;
 
-create function public.year_end_2026_save(base_version bigint, editor text, delta jsonb)
+create function public.year_end_2026_save(base_version bigint, editor text, delta jsonb, save_password text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   current_version bigint;
   current_state jsonb;
   clean_name text := regexp_replace(editor, '^[[:space:]]+|[[:space:]]+$', '', 'g');
 begin
+  if save_password is distinct from '1265' then
+    raise exception 'year_end_invalid_password' using errcode = '42501';
+  end if;
   if clean_name is null or length(clean_name) not between 1 and 60
      or base_version is null or base_version < 0
      or jsonb_typeof(delta) is distinct from 'object' or delta = '{}'::jsonb
@@ -35,7 +38,7 @@ begin
     raise exception 'Invalid year-end revision' using errcode = '22023';
   end if;
   if exists (select 1 from jsonb_each(delta) as field
-    where field.key !~ '^(activity/20[0-9]{2}-[0-9]{2}-[0-9]{2}/[1-7]/(description|school|personal)|rule/(bottle|curling|bounce|rolling|cham|rps)/(title|goal|note|video|teams|record|methodText|operationsText|label[0-3]|fact[0-3]|step[0-5]|common[0-4])|prize/[01]/order|prize/(0/([0-9]|1[01])|1/([0-9]|1[0-6])|[01]/n[0-9a-f]{20})/([0-4]|row))$'
+    where field.key !~ '^(activity/20[0-9]{2}-[0-9]{2}-[0-9]{2}/[1-7]/(description|school|personal|teacher)|rule/(bottle|curling|bounce|rolling|cham|rps)/(title|goal|note|video|teams|record|methodText|operationsText|label[0-3]|fact[0-3]|step[0-5]|common[0-4])|prize/[01]/order|prize/(0/([0-9]|1[01])|1/([0-9]|1[0-6])|[01]/n[0-9a-f]{20})/([0-4]|row))$'
        or (field.key like 'prize/%/order' and field.value #>> '{}' !~ '^(([0-9]{1,2}|n[0-9a-f]{20})(,([0-9]{1,2}|n[0-9a-f]{20}))*)?$')
        or (field.key like 'prize/%/row' and field.value #>> '{}' not in ('추가됨','삭제됨'))
        or jsonb_typeof(field.value) <> 'string'
@@ -56,7 +59,7 @@ begin
 end;
 $$;
 
-revoke all on function public.year_end_2026_read(), public.year_end_2026_save(bigint,text,jsonb) from public;
-grant execute on function public.year_end_2026_read(), public.year_end_2026_save(bigint,text,jsonb) to anon, authenticated;
+revoke all on function public.year_end_2026_read(), public.year_end_2026_save(bigint,text,jsonb,text) from public;
+grant execute on function public.year_end_2026_read(), public.year_end_2026_save(bigint,text,jsonb,text) to anon, authenticated;
 notify pgrst, 'reload schema';
 commit;
