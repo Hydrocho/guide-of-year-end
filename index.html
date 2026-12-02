@@ -90,6 +90,24 @@ body {
 [role="tabpanel"][hidden] {
   display: none !important;
 }
+#memoText {
+  display: block;
+  width: 100%;
+  height: 68vh;
+  min-height: 16rem;
+  padding: 16px;
+  border: 1px solid #b6c4d4;
+  border-radius: 6px;
+  background: white;
+  color: var(--text-main);
+  font: inherit;
+  line-height: 1.7;
+  resize: vertical;
+}
+#memoText:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+@media (max-width: 480px) {
+  .view-tab { padding-inline: 8px; }
+}
 
 /* Tab 1: Workspace (일일 시간표) */
 .workspace {
@@ -775,6 +793,10 @@ textarea[data-field]:focus-visible {
       </svg>
       상품 배분 계획
     </button>
+    <button type="button" class="view-tab" role="tab" id="memo-tab" aria-controls="memo" aria-selected="false" tabindex="-1">
+      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 3h16v12l-6 6H4z M14 21v-6h6 M7 8h10 M7 12h7"/></svg>
+      메모
+    </button>
   </div>
 
         <div class="save-controls">
@@ -1110,6 +1132,9 @@ textarea[data-field]:focus-visible {
       </div>
     </section>
   </div>
+  <div role="tabpanel" id="memo" aria-labelledby="memo-tab" hidden>
+    <textarea id="memoText" aria-label="공유 메모" placeholder="메모를 입력하세요." maxlength="16000"></textarea>
+  </div>
 </main>
 
 <script>
@@ -1125,7 +1150,8 @@ function selectView(selected) {
 viewTabs.forEach((tab, index) => {
   tab.addEventListener('click', () => selectView(tab));
   tab.addEventListener('keydown', event => {
-    const targets = {ArrowLeft: 1 - index, ArrowRight: 1 - index, Home: 0, End: 1};
+    const count = viewTabs.length;
+    const targets = {ArrowLeft: (index + count - 1) % count, ArrowRight: (index + 1) % count, Home: 0, End: count - 1};
     if (!Object.hasOwn(targets, event.key)) return;
     event.preventDefault();
     const next = viewTabs[targets[event.key]];
@@ -2203,8 +2229,9 @@ const el=id=>document.getElementById(id);
 function dateAt(w,d){const t=new Date(weeks[w][0]+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+d);return t.toISOString().slice(0,10)}
 function short(iso){return Number(iso.slice(5,7))+'. '+Number(iso.slice(8))+'.'}
 let week=0,day=0,active=0,touched=false;
-const baseline=new Map();
-const historyLabels=new Map();
+const baseline=new Map([['memo','']]);
+const historyLabels=new Map([['memo','메모']]);
+el('memoText').oninput=event=>changeField('memo',event.target.value);
 const pending=new Map();
 const prizeTables=[];
 let dbVersion=0, saving=false;
@@ -2533,6 +2560,7 @@ async function loadShared(){
 
   }
   prizeTables.forEach(table=>table.refresh());
+  el('memoText').value=currentValue('memo');
   for(const [key,parts] of groupedRules){
    if(!Object.hasOwn(data.state,key))baseline.set(key,groupText(parts,baseline));
   }
