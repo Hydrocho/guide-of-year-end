@@ -683,6 +683,11 @@ textarea[data-field]:focus-visible {
 .rules-link:focus-visible { outline:3px solid #2675ae; outline-offset:2px; }
 @media (pointer:coarse) { .rules-link { min-height:44px; } }
 
+.prize-manage { width:4em; }
+.prize-delete { border:0; padding:4px; background:transparent; color:#884040; cursor:pointer; font:inherit; }
+.prize-delete:hover { text-decoration:underline; }
+.prize-section-header .prize-count { margin-left:auto; }
+.prize-table tr[hidden] { display:none; }
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
@@ -2191,7 +2196,7 @@ let week=0,day=0,active=0,touched=false;
 const baseline=new Map();
 const historyLabels=new Map();
 const pending=new Map();
-const prizeCells=new Map();
+const prizeTables=[];
 let dbVersion=0, saving=false;
 function currentValue(key){
  return pending.has(key)?pending.get(key):baseline.get(key);
@@ -2210,17 +2215,75 @@ weeks.forEach(([,days],w)=>days.forEach((items,d)=>items.forEach(item=>{
  }
 })));
 document.querySelectorAll('#prizes table').forEach((table,t)=>{
+ const section=table.closest('section'),body=table.tBodies[0];
  const headers=Array.from(table.tHead.rows[0].cells,cell=>cell.textContent.trim());
- Array.from(table.tBodies[0].rows).forEach((row,r)=>{
-  Array.from(row.cells).forEach((cell,c)=>{
-   const key='prize/'+t+'/'+r+'/'+c,heading=headers[c];
+ const title=table.getAttribute('aria-label'),count=section.querySelector('.prize-count');
+ const add=document.createElement('button');
+ add.type='button';add.className='action';add.textContent='행 추가';
+ add.setAttribute('aria-label',title+' 행 추가');
+ count.after(add);
+ const manage=document.createElement('th');
+ manage.scope='col';manage.textContent='관리';manage.className='prize-manage';
+ table.tHead.rows[0].append(manage);
+ const entries=new Map();
+ const updateCount=()=>{count.textContent='총 '+body.querySelectorAll('tr:not([hidden])').length+(t===0?'개 항목':'개 품목')};
+ function register(row,id,isNew){
+  const prefix='prize/'+t+'/'+id+'/',marker=prefix+'row';
+  const cells=Array.from(row.cells);
+  baseline.set(marker,isNew?'추가 전':'표시');
+  const originalName=cells[t===0?1:0].textContent.trim();
+  const rowLabel=title+' · '+(isNew?'추가 행':(Number(id)+1)+'행')+(originalName?' · '+originalName:'');
+  historyLabels.set(marker,rowLabel+' · 행 상태');
+  cells.forEach((cell,c)=>{
+   const key=prefix+c;
    baseline.set(key,cell.textContent.trim());
-   historyLabels.set(key,[table.getAttribute('aria-label'),(r+1)+'행',row.cells[t===0?1:0].textContent.trim(),heading].join(' · '));
-   prizeCells.set(key,cell);
+   historyLabels.set(key,rowLabel+' · '+headers[c]);
    cell.contentEditable='plaintext-only';
-   cell.setAttribute('aria-label',heading);
+   cell.setAttribute('aria-label',headers[c]);
    cell.addEventListener('input',()=>changeField(key,cell.innerText));
   });
+  const del=document.createElement('button');
+  del.type='button';del.className='prize-delete';del.textContent='삭제';
+  del.onclick=()=>{
+   const name=cells[t===0?1:0].textContent.trim()||'이 행';
+   if(!window.confirm(name+' 항목을 삭제할까요? DB 저장을 눌러야 반영됩니다.'))return;
+   cells.forEach((_,c)=>pending.delete(prefix+c));
+   row.hidden=true;
+   if(isNew && baseline.get(marker)==='추가 전'){
+    pending.delete(marker);entries.delete(id);row.remove();
+   }else changeField(marker,'삭제됨');
+   updateChangeStatus();updateCount();add.focus();
+  };
+  row.insertCell().append(del);
+  entries.set(id,{cells,row,prefix,marker});
+  return entries.get(id);
+ }
+ function append(id){
+  const row=body.insertRow();
+  headers.forEach(()=>row.insertCell());
+  return register(row,id,true);
+ }
+ Array.from(body.rows).forEach((row,i)=>register(row,String(i),false));
+ add.onclick=()=>{
+  const random=crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8,'0');
+  const id='n'+Date.now().toString(16).padStart(12,'0')+random;
+  const entry=append(id);
+  changeField(entry.marker,'추가됨');updateCount();entry.cells[0].focus();
+ };
+ prizeTables.push({
+  prepare(state){
+   const prefix='prize/'+t+'/';
+   const ids=Object.keys(state).filter(key=>key.startsWith(prefix)&&key.endsWith('/row'))
+    .map(key=>key.split('/')[2]).filter(id=>/^n[0-9a-f]{20}$/.test(id)).sort();
+   ids.forEach(id=>append(id));
+  },
+  refresh(){
+   for(const {row,cells,prefix,marker} of entries.values()){
+    row.hidden=baseline.get(marker)==='삭제됨';
+    cells.forEach((cell,c)=>cell.textContent=currentValue(prefix+c));
+   }
+   updateCount();
+  }
  });
 });
 const olympicRules={"미니올림픽 (물병세우기)":{"id":"bottle","title":"물병 세우기","page":"1쪽","goal":"30초 동안 물병을 똑바로 세운 횟수가 가장 많은 학생이 우승합니다.","facts":[["조 편성","4인 1조 · 학급당 8개 조"],["측정","30초씩 2회"],["준비물","500mL 생수병, 초시계, 태블릿"]],"steps":["물병에 물을 절반 정도 채우고 뚜껑을 닫습니다.","한 손으로 뚜껑 부분을 잡고 위로 던집니다. 공중에서 한 바퀴 이상 회전하고 바닥면으로 똑바로 서면 1회 성공입니다.","쓰러지거나 책상 밖으로 떨어지면 실패입니다. 시간이 남아 있으면 계속 도전할 수 있습니다.","종료 신호 전에 똑바로 선 물병만 성공 횟수에 더합니다."],"video":"물병을 던져 세우는 모습과 다른 태블릿의 시간 측정 화면이 함께 보이도록 촬영합니다."},"미니올림픽 (뚜껑던지기)":{"id":"curling","title":"병뚜껑 컬링","page":"2–3쪽","goal":"손가락으로 한 번 튕겨 목표선을 넘지 않고 가장 가까이 멈춘 학생이 우승합니다.","facts":[["조 편성","6인 1조"],["기회","예선 3회 · 결선 3회"],["기록","목표선까지의 최소 거리(mm)"],["준비물","탁구공, 테이프, 자, 책상 6개(원문 표기)"]],"steps":["책상 6개의 옆면을 이어 붙입니다. 첫 책상 끝선에 출발선을, 마지막 책상 끝부분에 목표선을 표시합니다.","출발선에 병뚜껑을 놓고 손가락으로 한 번 튕깁니다. 손으로 밀거나 굴릴 수 없습니다.","완전히 멈추면 목표선에서 경기 도구의 가장 가까운 부분까지 자로 잽니다. 선에 닿고 넘지 않으면 0mm입니다.","목표선을 넘어가거나 책상 아래로 떨어지면 실패입니다."],"note":"원문은 종목명과 출발 동작에 ‘병뚜껑’, 준비물과 거리 측정 규정에 ‘탁구공’을 사용합니다. 경기 전에 사용할 도구를 확인하세요.","diagram":true,"awardMinutes":5,"video":"출발선에서 튕기는 순간부터 멈춘 뒤 자로 거리를 재는 장면까지 촬영합니다."},"미니올림픽 (탁구공받기)":{"id":"bounce","title":"탁구공 바운스 챌린지","page":"4쪽","goal":"탁구공을 책상에 튕겨 계란판의 서로 다른 칸을 가장 많이 채우면 우승합니다.","facts":[["조 편성","4인 1조 · 학급당 8개 조"],["기회","예선 1회 · 결선 2회"],["준비물","30구 계란판(5×6), 탁구공 10개, 책상 3개"]],"steps":["세 번째 책상 끝선에 계란판을 맞춰 놓습니다. 조별 연습은 공 5개로 합니다.","예선과 결선 모두 한 번에 공 10개를 던집니다. 한 번의 도전에 10개를 초과할 수 없습니다.","공이 책상에 한 번 이상 튕긴 뒤 계란판에 머물러야 합니다. 직접 던져 넣거나 들어갔다가 튀어나오면 실패입니다.","이미 공이 있는 칸에는 추가 점수가 없습니다. 공 10개를 모두 던진 뒤 채워진 칸 수를 세고, 결선 두 번 중 높은 기록을 냅니다."],"awardMinutes":5,"video":"공을 던지는 모습, 계란판에 들어가는 장면, 마지막에 채워진 칸 수가 모두 보이게 촬영합니다."},"미니올림픽 (공굴리기)":{"id":"rolling","title":"협동 공 굴리기","page":"5–6쪽","goal":"종이로 길을 이어 탁구공을 도착선까지 가장 빨리 이동시킨 학급이 우승합니다.","facts":[["팀 편성","16인 1조 기준 · 당일 인원을 반으로 나눠 2팀"],["공식 도전","팀별 2회 · 짧은 시간 채택"],["준비물","1인당 A4용지 1장, 탁구공 1개, 초시계, 책상 8개"]],"steps":["각자 종이 한 장을 접거나 구부려 공이 지나갈 길을 만듭니다. 종이를 자르거나 별도 도구를 사용할 수 없습니다.","모두 출발선 뒤에서 종이를 연결합니다. 시작 신호에 첫 학생의 종이 위로 공을 굴리며 시간을 잽니다.","자기 종이 위에 공이 있으면 발을 움직일 수 없습니다. 손이나 몸으로 공을 만지거나 밀지 말고 종이의 기울기만 조절합니다.","공이 지나가면 맨 앞으로 이동해 길을 잇습니다. 모든 참가자의 종이를 최소 한 번씩 지나야 합니다.","공이 떨어지거나 몸에 닿으면 출발 지점부터 다시 시작합니다. 이때도 시간은 계속 잽니다.","공이 도착선을 완전히 통과하면 시간을 멈춥니다. 두 번의 공식 기록 중 더 짧은 시간을 냅니다."],"awardMinutes":5,"video":"출발선과 도착선, 참가자 전원, 공의 이동이 보이도록 출발부터 도착까지 촬영합니다.","reference":"https://www.youtube.com/shorts/514g-qBfwR4"},"미니올림픽 (참참참)":{"id":"cham","title":"단체 참참참","page":"7쪽","teamDuel":true,"goal":"다섯 번의 대결에서 살아남은 인원수를 합산해 가장 많은 반이 우승합니다.","facts":[["대결 시간","5분"],["방향","왼쪽 · 오른쪽 · 위쪽"]],"steps":["가위바위보에서 이긴 팀이 공격 우선권을 정합니다. 공격자와 도전자는 마주 섭니다.","마지막 ‘참’에 맞춰 공격자는 손을, 도전자는 고개를 세 방향 중 하나로 움직입니다.","도전자의 고개가 손과 다른 방향이면 도전 성공입니다. 방향이 같거나 고개를 움직이지 않거나, 손을 본 뒤 뒤늦게 움직이면 실패입니다.","공격에 성공하면 계속 공격합니다. 도전자가 성공하면 공격권을 가져갑니다.","5분 뒤 남은 인원을 확인합니다. 다시 시작할 때는 아직 대결하지 않은 학생부터 참여합니다."]},"미니올림픽 (청개구리 가위바위보)":{"id":"rps","title":"단체 가위바위보","page":"7쪽","teamDuel":true,"goal":"다섯 번의 대결에서 살아남은 인원수를 합산해 가장 많은 반이 우승합니다.","facts":[["승패 판정","일반 가위바위보 규칙"],["대결 자세","등을 맞대고 손을 위로"]],"steps":["상대 두 사람이 서로 등을 지고 섭니다.","손을 위로 뻗어 가위바위보를 합니다. 승패는 일반 가위바위보와 같은 방식으로 정합니다.","제한 시간 동안 대결한 뒤 남은 인원을 셉니다."],"note":"시간표에는 ‘청개구리 가위바위보’로 표시되어 있습니다. 첨부 규칙은 일반 승패 판정을 쓰는 ‘단체 가위바위보’이며 제한 시간의 길이는 명시되어 있지 않습니다."}};
@@ -2404,11 +2467,13 @@ async function loadShared(){
  try{
   const data=await dbRpc('read',{});
   dbVersion=data.version;
+  prizeTables.forEach(table=>table.prepare(data.state));
   for(const [key,value] of Object.entries(data.state)){
    if(!baseline.has(key))continue;
    baseline.set(key,value);
-   if(prizeCells.has(key))prizeCells.get(key).textContent=value;
+
   }
+  prizeTables.forEach(table=>table.refresh());
   for(const [key,parts] of groupedRules){
    if(!Object.hasOwn(data.state,key))baseline.set(key,groupText(parts,baseline));
   }

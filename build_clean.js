@@ -694,6 +694,11 @@ textarea[data-field]:focus-visible {
 .rules-link:focus-visible { outline:3px solid #2675ae; outline-offset:2px; }
 @media (pointer:coarse) { .rules-link { min-height:44px; } }
 
+.prize-manage { width:4em; }
+.prize-delete { border:0; padding:4px; background:transparent; color:#884040; cursor:pointer; font:inherit; }
+.prize-delete:hover { text-decoration:underline; }
+.prize-section-header .prize-count { margin-left:auto; }
+.prize-table tr[hidden] { display:none; }
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
@@ -1140,7 +1145,7 @@ let week=0,day=0,active=0,touched=false;
 const baseline=new Map();
 const historyLabels=new Map();
 const pending=new Map();
-const prizeCells=new Map();
+const prizeTables=[];
 let dbVersion=0, saving=false;
 function currentValue(key){
  return pending.has(key)?pending.get(key):baseline.get(key);
@@ -1159,17 +1164,75 @@ weeks.forEach(([,days],w)=>days.forEach((items,d)=>items.forEach(item=>{
  }
 })));
 document.querySelectorAll('#prizes table').forEach((table,t)=>{
+ const section=table.closest('section'),body=table.tBodies[0];
  const headers=Array.from(table.tHead.rows[0].cells,cell=>cell.textContent.trim());
- Array.from(table.tBodies[0].rows).forEach((row,r)=>{
-  Array.from(row.cells).forEach((cell,c)=>{
-   const key='prize/'+t+'/'+r+'/'+c,heading=headers[c];
+ const title=table.getAttribute('aria-label'),count=section.querySelector('.prize-count');
+ const add=document.createElement('button');
+ add.type='button';add.className='action';add.textContent='행 추가';
+ add.setAttribute('aria-label',title+' 행 추가');
+ count.after(add);
+ const manage=document.createElement('th');
+ manage.scope='col';manage.textContent='관리';manage.className='prize-manage';
+ table.tHead.rows[0].append(manage);
+ const entries=new Map();
+ const updateCount=()=>{count.textContent='총 '+body.querySelectorAll('tr:not([hidden])').length+(t===0?'개 항목':'개 품목')};
+ function register(row,id,isNew){
+  const prefix='prize/'+t+'/'+id+'/',marker=prefix+'row';
+  const cells=Array.from(row.cells);
+  baseline.set(marker,isNew?'추가 전':'표시');
+  const originalName=cells[t===0?1:0].textContent.trim();
+  const rowLabel=title+' · '+(isNew?'추가 행':(Number(id)+1)+'행')+(originalName?' · '+originalName:'');
+  historyLabels.set(marker,rowLabel+' · 행 상태');
+  cells.forEach((cell,c)=>{
+   const key=prefix+c;
    baseline.set(key,cell.textContent.trim());
-   historyLabels.set(key,[table.getAttribute('aria-label'),(r+1)+'행',row.cells[t===0?1:0].textContent.trim(),heading].join(' · '));
-   prizeCells.set(key,cell);
+   historyLabels.set(key,rowLabel+' · '+headers[c]);
    cell.contentEditable='plaintext-only';
-   cell.setAttribute('aria-label',heading);
+   cell.setAttribute('aria-label',headers[c]);
    cell.addEventListener('input',()=>changeField(key,cell.innerText));
   });
+  const del=document.createElement('button');
+  del.type='button';del.className='prize-delete';del.textContent='삭제';
+  del.onclick=()=>{
+   const name=cells[t===0?1:0].textContent.trim()||'이 행';
+   if(!window.confirm(name+' 항목을 삭제할까요? DB 저장을 눌러야 반영됩니다.'))return;
+   cells.forEach((_,c)=>pending.delete(prefix+c));
+   row.hidden=true;
+   if(isNew && baseline.get(marker)==='추가 전'){
+    pending.delete(marker);entries.delete(id);row.remove();
+   }else changeField(marker,'삭제됨');
+   updateChangeStatus();updateCount();add.focus();
+  };
+  row.insertCell().append(del);
+  entries.set(id,{cells,row,prefix,marker});
+  return entries.get(id);
+ }
+ function append(id){
+  const row=body.insertRow();
+  headers.forEach(()=>row.insertCell());
+  return register(row,id,true);
+ }
+ Array.from(body.rows).forEach((row,i)=>register(row,String(i),false));
+ add.onclick=()=>{
+  const random=crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8,'0');
+  const id='n'+Date.now().toString(16).padStart(12,'0')+random;
+  const entry=append(id);
+  changeField(entry.marker,'추가됨');updateCount();entry.cells[0].focus();
+ };
+ prizeTables.push({
+  prepare(state){
+   const prefix='prize/'+t+'/';
+   const ids=Object.keys(state).filter(key=>key.startsWith(prefix)&&key.endsWith('/row'))
+    .map(key=>key.split('/')[2]).filter(id=>/^n[0-9a-f]{20}$/.test(id)).sort();
+   ids.forEach(id=>append(id));
+  },
+  refresh(){
+   for(const {row,cells,prefix,marker} of entries.values()){
+    row.hidden=baseline.get(marker)==='삭제됨';
+    cells.forEach((cell,c)=>cell.textContent=currentValue(prefix+c));
+   }
+   updateCount();
+  }
  });
 });
 const olympicRules=${JSON.stringify(olympicRules)};
@@ -1353,11 +1416,13 @@ async function loadShared(){
  try{
   const data=await dbRpc('read',{});
   dbVersion=data.version;
+  prizeTables.forEach(table=>table.prepare(data.state));
   for(const [key,value] of Object.entries(data.state)){
    if(!baseline.has(key))continue;
    baseline.set(key,value);
-   if(prizeCells.has(key))prizeCells.get(key).textContent=value;
+
   }
+  prizeTables.forEach(table=>table.refresh());
   for(const [key,parts] of groupedRules){
    if(!Object.hasOwn(data.state,key))baseline.set(key,groupText(parts,baseline));
   }
