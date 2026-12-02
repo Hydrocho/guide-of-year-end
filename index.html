@@ -625,6 +625,9 @@ textarea[data-field]:focus-visible {
 .prize-table th { background: #f1f5f9; }
 .prize-table td { height: auto; vertical-align: top; white-space: pre-line; }
 .prize-table tr + tr td { border-top: 1px solid var(--border-subtle); }
+@media (any-hover: hover) {
+  .prize-table tbody tr:hover { background-color: #edf5ff; }
+}
 
 .prize-table td[contenteditable] { cursor: text; }
 .prize-table td[contenteditable]:focus {
