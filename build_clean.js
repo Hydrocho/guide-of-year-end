@@ -667,11 +667,11 @@ textarea[data-field]:focus-visible {
   background: var(--primary-light);
 }
 
-#nameDialog { border: 1px solid var(--border-subtle); border-radius: 8px; padding: 20px; color: var(--text-main); }
-#nameDialog::backdrop { background: rgb(15 23 42 / 30%); }
-#nameForm { display: grid; gap: 10px; }
-#nameTitle { font-size: 1.1rem; margin: 0; }
-#editorName, #savePassword { font: inherit; padding: 6px; border: 1px solid #94a3b8; border-radius: 4px; }
+#nameDialog, #accessDialog { border: 1px solid var(--border-subtle); border-radius: 8px; padding: 20px; color: var(--text-main); }
+#nameDialog::backdrop, #accessDialog::backdrop { background: rgb(15 23 42 / 30%); }
+#nameForm, #accessForm { display: grid; gap: 10px; }
+#nameTitle, #accessTitle { font-size: 1.1rem; margin: 0; }
+#editorName, #savePassword, #accessPassword { font: inherit; padding: 6px; border: 1px solid #94a3b8; border-radius: 4px; }
 .dialog-actions { display: flex; justify-content: end; gap: 6px; }
 #dbSave, #confirmSave { background: var(--primary); color: white; }
 #dbSave:disabled, #confirmSave:disabled { opacity: .55; cursor: default; }
@@ -817,6 +817,18 @@ textarea[data-field]:focus-visible {
           <button class="action" id="dbSave" disabled>DB 저장</button>
         </div>
   </div>
+  <dialog id="accessDialog" aria-labelledby="accessTitle">
+    <form id="accessForm">
+      <h2 id="accessTitle"></h2>
+      <label for="accessPassword">비밀번호</label>
+      <input id="accessPassword" type="password" inputmode="numeric" required autocomplete="off" autofocus>
+      <small id="accessError" role="alert"></small>
+      <div class="dialog-actions">
+        <button class="action" id="cancelAccess" type="button">취소</button>
+        <button class="action" type="submit">열기</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="nameDialog" aria-labelledby="nameTitle">
     <form id="nameForm">
       <h2 id="nameTitle">변경 사항 저장</h2>
@@ -1158,17 +1170,57 @@ function selectView(selected) {
     tab.tabIndex = active ? 0 : -1;
     document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
   }
+  selected.focus();
 }
+const accessDialog=document.getElementById('accessDialog');
+const accessPassword=document.getElementById('accessPassword');
+let requestedTab=null;
+function requestView(tab) {
+  if(tab.id==='schedule-tab'||tab.getAttribute('aria-selected')==='true'){
+    selectView(tab);
+    return;
+  }
+  requestedTab=tab;
+  document.getElementById('accessTitle').textContent=tab.textContent.trim()+' 열기';
+  document.getElementById('accessError').textContent='';
+  accessPassword.value='';
+  accessDialog.showModal();
+}
+document.getElementById('cancelAccess').onclick=()=>accessDialog.close();
+accessDialog.onclose=()=>{
+  requestedTab=null;
+  accessPassword.value='';
+  viewTabs.find(tab=>tab.getAttribute('aria-selected')==='true').focus();
+};
+document.getElementById('accessForm').onsubmit=async event=>{
+  event.preventDefault();
+  const tab=requestedTab;
+  const error=document.getElementById('accessError');
+  if(!window.crypto?.subtle){
+    error.textContent='비밀번호 확인을 위해 HTTPS 또는 로컬 파일로 열어 주세요.';
+    return;
+  }
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(accessPassword.value));
+  if(!accessDialog.open||requestedTab!==tab)return;
+  const hash=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+  if(hash!=='23b0cc711cca646227414df7e7acb15e878b93723280f388f33f24b5dab92b0b'){
+    error.textContent='비밀번호가 틀렸습니다.';
+    accessPassword.focus();
+    accessPassword.select();
+    return;
+  }
+  accessDialog.close();
+  selectView(tab);
+};
 viewTabs.forEach((tab, index) => {
-  tab.addEventListener('click', () => selectView(tab));
+  tab.addEventListener('click', () => requestView(tab));
   tab.addEventListener('keydown', event => {
     const count = viewTabs.length;
     const targets = {ArrowLeft: (index + count - 1) % count, ArrowRight: (index + 1) % count, Home: 0, End: count - 1};
     if (!Object.hasOwn(targets, event.key)) return;
     event.preventDefault();
     const next = viewTabs[targets[event.key]];
-    selectView(next);
-    next.focus();
+    requestView(next);
   });
 });
 
@@ -1723,7 +1775,6 @@ function render(){
      +'<div class=\"row-title-bar\">'
        +'<strong class=\"row-title\">'+escapeText(e.title)+'</strong>'
        +typeTag
-       +(olympicRules[e.title]?'<button class="rules-link" type="button" data-rule="'+escapeText(e.title)+'" aria-haspopup="dialog" aria-controls="rulesDialog"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2h8l4 4v12H4z M12 2v5h4 M7 10h6 M7 13h6"/></svg>경기 규칙 열기<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></button>':'')
      +'</div>'
      +'<div class=\"desc-box\">'
        +fieldMarkup(e,'description')
@@ -1753,8 +1804,6 @@ el('grid').onclick=e=>{
  const btn=e.target.closest('button');if(!btn)return;
  touched=true;day=Number(btn.dataset.day);active=Number(btn.dataset.period||0);render();
  const target=active?el('item-'+active):el('details');target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});
- const ruleButton=btn.matches('.slot')&&target.querySelector('[data-rule]');
- if(ruleButton){ruleButton.focus({preventScroll:true});showRules(ruleButton.dataset.rule)}
 };
 function initialize(date){
  if(touched)return;
