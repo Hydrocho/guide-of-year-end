@@ -8,6 +8,7 @@ if (!match) {
 }
 const weeksBlock = match[1];
 const olympicRules = JSON.parse(fs.readFileSync('olympic-rules.json', 'utf8'));
+const snapshot = JSON.parse(fs.readFileSync('year-end-snapshot.json', 'utf8'));
 
 const cleanHtml = `<!doctype html>
 <html lang="ko">
@@ -1194,10 +1195,11 @@ function changeField(key,value){
  updateChangeStatus();
 }
 const fieldLabels={description:'진행 방법',school:'학교 제공',personal:'학생 개인 준비',teacher:'교사 개인 준비'};
+const stampActivities=new Set(['독서활동','영어단어 공부','국어어휘 공부','총정리복습']);
 weeks.forEach(([,days],w)=>days.forEach((items,d)=>items.forEach(item=>{
  for(const field of Object.keys(fieldLabels)){
   const date=dateAt(w,d),key='activity/'+date+'/'+item.start+'/'+field;
-  baseline.set(key,item[field]??(field==='teacher'?'교사 개인 도장':''));
+  baseline.set(key,item[field]??(field==='teacher'&&stampActivities.has(item.title)?'교사 개인 도장':''));
   historyLabels.set(key,[date,item.period,item.title,fieldLabels[field]].join(' · '));
  }
 })));
@@ -1496,27 +1498,17 @@ async function dbRpc(name,args){
   return data;
  }finally{clearTimeout(timer)}
 }
-async function loadShared(){
- const main=document.querySelector('main');
- main.inert=true;
- try{
-  const data=await dbRpc('read',{});
-  dbVersion=data.version;
-  prizeTables.forEach(table=>table.prepare(data.state));
-  for(const [key,value] of Object.entries(data.state)){
-   if(!baseline.has(key))continue;
-   baseline.set(key,value);
-
-  }
-  prizeTables.forEach(table=>table.refresh());
-  el('memoText').value=currentValue('memo');
-  for(const [key,parts] of groupedRules){
-   if(!Object.hasOwn(data.state,key))baseline.set(key,groupText(parts,baseline));
-  }
-  if(rows.childElementCount)render();
- }catch{
-  el('fileStatus').textContent='DB에 연결하지 못해 파일의 기본 내용을 표시합니다.';
- }finally{main.inert=false}
+function applySnapshot({version,state}){
+ dbVersion=version;
+ prizeTables.forEach(table=>table.prepare(state));
+ for(const [key,value] of Object.entries(state)){
+  if(baseline.has(key))baseline.set(key,value);
+ }
+ prizeTables.forEach(table=>table.refresh());
+ el('memoText').value=currentValue('memo');
+ for(const [key,parts] of groupedRules){
+  if(!Object.hasOwn(state,key))baseline.set(key,groupText(parts,baseline));
+ }
 }
 el('dbSave').onclick=()=>{
  el('editorName').value='';
@@ -1558,7 +1550,7 @@ el('nameForm').onsubmit=async event=>{
    return;
   }
   el('fileStatus').textContent=error.message==='year_end_version_conflict'
-   ?'다른 저장본이 있습니다. 수정한 내용을 복사해 둔 뒤 새로고침하여 최신 내용을 확인하세요.'
+   ?'다른 저장본이 있습니다. 수정한 내용을 복사해 두세요. 최신 DB 저장본을 사이트 파일에 반영한 뒤 다시 저장할 수 있습니다.'
    :'DB 저장을 확인하지 못했습니다. 편집 내용은 이 화면에 남아 있습니다.';
  }finally{
   saving=false;
@@ -1799,7 +1791,7 @@ async function checkTime(){
  }
  initialize(networkDate??new Date());
 }
-loadShared();
+applySnapshot(${JSON.stringify(snapshot).replace(/</g,'\\u003c')});
 checkTime();
 </script>
 </body>
