@@ -1352,9 +1352,19 @@ el('dayOverview').oninput=event=>{
  touched=true;
  changeField(overviewKey(dateAt(week,day)),event.target.value);
 };
+function activityDownload(title){
+ let file,label,filename;
+ if(title.startsWith('AI 게임 대결 (')){
+  file='ai-games-guide.pdf';label='통합 설명서 PDF 다운로드';filename='AI 게임 대결 통합 설명서.pdf';
+ }else if(title==='댄스영상 제작 회의'||title==='졸업영상 제작 회의'){
+  file=title==='댄스영상 제작 회의'?'dance-meeting.pdf':'graduation-meeting.pdf';
+  label='회의 기록지 PDF 다운로드';filename=title+' 기록지.pdf';
+ }else return '';
+ return '<a class="guide-download" href="./'+file+'" download="'+filename+'">'+label+'</a>';
+}
 function noticeBodyHtml(text){
  let html=escapeText(text);
- for(const url of ["https://kimju.kr/vs/", "https://hydrocho.github.io/guide-of-year-end/ai-games-guide.pdf"]){
+ for(const url of ["https://kimju.kr/vs/", "https://hydrocho.github.io/guide-of-year-end/ai-games-guide.pdf", "https://hydrocho.github.io/guide-of-year-end/dance-meeting.pdf", "https://hydrocho.github.io/guide-of-year-end/graduation-meeting.pdf"]){
   html=html.replaceAll(url,'<a href="'+url+'">'+url+'</a>');
  }
  return html;
@@ -2020,7 +2030,7 @@ function render(){
      +'<div class=\"row-title-bar\">'
        +'<strong class=\"row-title\">'+escapeText(e.title)+'</strong>'
        +typeTag
-       +(e.title.startsWith('AI 게임 대결 (')?'<a class="guide-download" href="./ai-games-guide.pdf" download="AI 게임 대결 통합 설명서.pdf">통합 설명서 PDF 다운로드</a>':'')
+       +activityDownload(e.title)
      +'</div>'
      +'<div class=\"desc-box\">'
        +fieldMarkup(e,'description')
