@@ -794,6 +794,27 @@ textarea[data-field]:focus-visible {
     padding: 4px 12px;
   }
 }
+#weeklyPrintSheet { display: none; }
+@page weeklySchedule { size: A4 landscape; margin: 12mm; }
+@media print {
+  body.print-weekly { margin: 0; padding: 0; background: white; }
+  body.print-weekly > :not(#weeklyPrintSheet) { display: none !important; }
+  body.print-weekly #weeklyPrintSheet {
+    display: block; page: weeklySchedule; color: #151515;
+    font-family: "Malgun Gothic", sans-serif; print-color-adjust: exact;
+  }
+  #weeklyPrintSheet header { text-align: center; margin-bottom: 5mm; }
+  #weeklyPrintSheet h1 { margin: 0; font-size: 22pt; }
+  #weeklyPrintSheet p { margin: 1mm 0 0; font-size: 12pt; }
+  #weeklyPrintSheet table { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; border: 1.5pt solid #222; }
+  #weeklyPrintSheet :is(th,td) { border: .75pt solid #333; padding: 1.7mm; vertical-align: middle; text-align: center; font-size: 13pt; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+  #weeklyPrintSheet thead th { background: #e4e7eb; color: #111; height: 11mm; }
+  #weeklyPrintSheet tbody th { background: #f5f6f8; }
+  #weeklyPrintSheet td { height: 27mm; }
+  #weeklyPrintSheet .reading { background: #e6eff9; }
+  #weeklyPrintSheet :is(.sport,.creative,.event) { background: #fff4ce; }
+  #weeklyPrintSheet .vacant { background: linear-gradient(to bottom right, transparent 49.6%, #999 50%, transparent 50.4%); }
+}
 </style>
 </head>
 <body>
@@ -888,6 +909,7 @@ textarea[data-field]:focus-visible {
           </div>
           <h2 id="range" aria-live="polite"></h2>
         </div>
+        <button type="button" class="action" id="printWeek">주간 시간표 PDF · 인쇄</button>
       </div>
       <div class="scroll"><table aria-label="학년말 프로그램 일일 시간표" id="grid"></table></div>
     </div>
@@ -1207,6 +1229,10 @@ textarea[data-field]:focus-visible {
     <textarea id="memoText" aria-label="공유 메모" placeholder="메모를 입력하세요." maxlength="16000"></textarea>
   </div>
 </main>
+<section id="weeklyPrintSheet" aria-label="인쇄용 주간 시간표">
+  <header><h1>3학년 특별 프로그램</h1><p id="printWeekRange"></p></header>
+  <table id="printWeekTable"></table>
+</section>
 
 <script>
 const viewTabs = Array.from(document.querySelectorAll('.view-tab'));
@@ -1927,6 +1953,27 @@ function timetableRow(d){
  cells+=items.length?'<td class="empty">–</td>'.repeat(8-next):'<td colspan="7" class="empty">일정 없음</td>';
  return '<tr'+(d===day?' class="chosen-day"':'')+'>'+cells+'</tr>';
 }
+el('printWeek').onclick=()=>{
+ const rows=dow.map((weekday,d)=>{
+  const items=weeks[week][1][d]||[];
+  const cells=[];
+  let period=1;
+  for(const item of items){
+   while(period<item.start){cells.push('<td class="vacant"></td>');period++}
+   cells.push('<td class="'+scheduleCategory(item)+'" colspan="'+item.span+'">'+escapeText(item.title)+'</td>');
+   period=item.start+item.span;
+  }
+  if(!items.length)cells.push('<td colspan="7">일정 없음</td>');
+  else while(period<=7){cells.push('<td class="vacant"></td>');period++}
+  return '<tr><th scope="row">'+short(dateAt(week,d))+' ('+weekday+')</th>'+cells.join('')+'</tr>';
+ });
+ const headings=Array.from({length:7},(_,i)=>'<th scope="col">'+(i+1)+'교시</th>');
+ el('printWeekTable').innerHTML='<thead><tr><th scope="col">일자</th>'+headings.join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody>';
+ el('printWeekRange').textContent=dateAt(week,0)+' ~ '+dateAt(week,4);
+ document.body.classList.add('print-weekly');
+ window.print();
+};
+window.addEventListener('afterprint',()=>document.body.classList.remove('print-weekly'));
 function renderTimetable(){
  const grid=el('grid');
  grid.classList.toggle('weekly',weeklyView);
