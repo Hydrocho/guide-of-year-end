@@ -479,6 +479,7 @@ tbody td:last-child {
 .row-main {
   min-width: 0;
 }
+.guide-download { font-size: .88rem; font-weight: 600; color: #174c90; text-underline-offset: 2px; }
 .row-title-bar {
   display: flex;
   align-items: center;
@@ -2019,6 +2020,7 @@ function render(){
      +'<div class=\"row-title-bar\">'
        +'<strong class=\"row-title\">'+escapeText(e.title)+'</strong>'
        +typeTag
+       +(e.title.startsWith('AI 게임 대결 (')?'<a class="guide-download" href="./ai-games-guide.pdf" download="AI 게임 대결 통합 설명서.pdf">통합 설명서 PDF 다운로드</a>':'')
      +'</div>'
      +'<div class=\"desc-box\">'
        +fieldMarkup(e,'description')
