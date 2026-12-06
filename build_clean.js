@@ -958,7 +958,7 @@ textarea[data-field]:focus-visible {
           <span id="copyNoticeStatus" role="status"></span>
         </div>
       </div>
-      <p id="noticeSite"><span>주간 시간표와 교시별 활동 안내는 아래 사이트에서 확인하실 수 있습니다.</span><br><a href="https://hydrocho.github.io/guide-of-year-end/">https://hydrocho.github.io/guide-of-year-end/</a></p>
+      <p id="noticeSite"><span>주간 시간표와 교시별 활동 안내는 아래 사이트에서 확인하실 수 있습니다.</span><br><a href="https://hydrocho.github.io/guide-of-year-end/">https://hydrocho.github.io/guide-of-year-end/</a><br><span>아울러 학생들에게는 다음 주 활동 내용을 미리 알려주지 말아주세요.</span></p>
       <div class="overview-editor detail-rows">
         <strong class="row-title">오늘의 종합 안내</strong>
         <div id="noticeOverview" class="notice-body" hidden></div>
@@ -1363,21 +1363,14 @@ function renderDailyNotices(){
  el('noticeOverview').textContent=overview;
  el('noticeOverview').hidden=!overview.trim();
  const items=weeks[week][1][day];
- for(let period=1;period<=7;){
-  const item=items.find(entry=>entry.start===period);
-  if(item){
-   const activity=editedActivity(item,date);
-   const lines=[];
-   for(const field of ['school','personal','teacher']){
-    if(activity[field]?.trim())lines.push('  ['+fieldLabels[field]+'] · '+activity[field].trim());
-   }
-   if(activity.description?.trim())lines.push(activity.description.replace(/^(?=\\S|[^\\S\\r\\n]+\\S)/gm,'    '));
-   addRow(item.period,item.title,lines.join('\\n')||'(준비중)',period);
-   period+=item.span;
-  }else{
-   addRow(period+'교시','','(준비중)',period);
-   period++;
+ for(const item of items){
+  const activity=editedActivity(item,date);
+  const lines=[];
+  for(const field of ['school','personal','teacher']){
+   if(activity[field]?.trim())lines.push('  ['+fieldLabels[field]+'] · '+activity[field].trim());
   }
+  if(activity.description?.trim())lines.push(activity.description.replace(/^(?=\\S|[^\\S\\r\\n]+\\S)/gm,'    '));
+  addRow(item.period,item.title,lines.join('\\n')||'(준비중)',item.start);
  }
  el('dailyNotices').innerHTML=rows.join('');
  el('copyNoticeStatus').textContent='';
@@ -1393,16 +1386,16 @@ function rtfText(value){
 function noticeClipboardContent(){
  const heading=el('dailyNoticeTitle').textContent;
  const site=el('noticeSite');
- const guide=site.querySelector('span').textContent;
+ const [guide,reminder]=Array.from(site.querySelectorAll('span'),span=>span.textContent);
  const url=site.querySelector('a').href;
  const plain=[heading];
  const rich=['<p><b style="font-weight:700;color:#0f172a;font-size:18px">'+escapeText(heading)+'</b></p>'];
  const rtf=['{\\\\rtf1\\\\ansi\\\\uc1{\\\\fonttbl{\\\\f0\\\\fnil\\\\fcharset129 Malgun Gothic;}}'
   +'{\\\\colortbl;\\\\red15\\\\green23\\\\blue42;\\\\red15\\\\green118\\\\blue110;\\\\red30\\\\green64\\\\blue175;}'
   +'\\\\f0\\\\fs20{\\\\b\\\\cf1\\\\fs24 '+rtfText(heading)+'}'];
- plain.push(guide+'\\n'+url);
+ plain.push(guide+'\\n'+url+'\\n'+reminder);
  rich.push('<p>'+site.innerHTML+'</p>');
- rtf.push('\\\\par\\\\par '+rtfText(guide)+'\\\\line {\\\\field{\\\\*\\\\fldinst HYPERLINK "'+url+'"}{\\\\fldrslt{\\\\ul\\\\cf3 '+rtfText(url)+'}}}');
+ rtf.push('\\\\par\\\\par '+rtfText(guide)+'\\\\line {\\\\field{\\\\*\\\\fldinst HYPERLINK "'+url+'"}{\\\\fldrslt{\\\\ul\\\\cf3 '+rtfText(url)+'}}}\\\\line '+rtfText(reminder));
  const overview=el('noticeOverview').textContent;
  if(overview.trim()){
   plain.push(overview);
@@ -1940,7 +1933,7 @@ document.querySelector('.schedule-mode').onchange=event=>{
  weeklyView=event.target.value==='weekly';
  if(el('grid').rows.length)renderTimetable();
 };
-function timetableRow(d){
+function timetableRow(d,periodCount){
  const items=weeks[week][1][d]||[];
  const iso=dateAt(week,d),label=Number(iso.slice(5,7))+'/'+Number(iso.slice(8))+' ('+dow[d]+')';
  let cells='';
@@ -1957,12 +1950,13 @@ function timetableRow(d){
   cells+='<td colspan="'+item.span+'"><button class="slot '+style+'" data-day="'+d+'" data-period="'+item.start+'" aria-pressed="'+selected+'" aria-label="'+label+' '+escapeText((range||item.period)+' '+item.title)+'">'+escapeText(item.title)+'</button></td>';
   next=item.start+item.span;
  }
- cells+=items.length?'<td class="empty">–</td>'.repeat(8-next):'<td colspan="7" class="empty">일정 없음</td>';
+ cells+=items.length?'<td class="empty">–</td>'.repeat(periodCount+1-next):'<td colspan="'+periodCount+'" class="empty">일정 없음</td>';
  return '<tr'+(d===day?' class="chosen-day"':'')+'>'+cells+'</tr>';
 }
 el('printWeek').onclick=()=>{
- const rows=dow.map((weekday,d)=>{
-  const items=weeks[week][1][d]||[];
+ const days=weeks[week][1];
+ const rows=days.map((items,d)=>{
+  const weekday=dow[d];
   const cells=[];
   let period=1;
   for(const item of items){
@@ -1976,7 +1970,7 @@ el('printWeek').onclick=()=>{
  });
  const headings=Array.from({length:7},(_,i)=>'<th scope="col">'+(i+1)+'교시</th>');
  el('printWeekTable').innerHTML='<thead><tr><th scope="col">일자</th>'+headings.join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody>';
- el('printWeekRange').textContent=dateAt(week,0)+' ~ '+dateAt(week,4);
+ el('printWeekRange').textContent=dateAt(week,0)+' ~ '+dateAt(week,days.length-1);
  document.body.classList.add('print-weekly');
  window.print();
 };
@@ -1985,9 +1979,12 @@ function renderTimetable(){
  const grid=el('grid');
  grid.classList.toggle('weekly',weeklyView);
  grid.setAttribute('aria-label',weeklyView?'주간 시간표':'일일 시간표');
- const headings=Array.from({length:7},(_,i)=>'<th scope="col">'+(i+1)+'교시</th>').join('');
+ const days=weeks[week][1];
+ const last=days[day]?.at(-1);
+ const periodCount=weeklyView||!last?7:last.start+last.span-1;
+ const headings=Array.from({length:periodCount},(_,i)=>'<th scope="col">'+(i+1)+'교시</th>').join('');
  grid.innerHTML='<thead><tr>'+(weeklyView?'<th scope="col">날짜</th>':'')+headings+'</tr></thead><tbody>'
-  +(weeklyView?dow.map((_,d)=>timetableRow(d)).join(''):timetableRow(day))+'</tbody>';
+  +(weeklyView?days.map((_,d)=>timetableRow(d,periodCount)).join(''):timetableRow(day,periodCount))+'</tbody>';
 }
 const areaStyles={'예술(A)':'creative','독서·예술(R·A)':'creative','스포츠(S)':'event','연계 활동':'event','공휴일':'holiday'};
 function render(){
