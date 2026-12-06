@@ -1309,7 +1309,7 @@ const stampActivities=new Set(['독서활동','영어단어 공부','국어어�
 weeks.forEach(([,days],w)=>days.forEach((items,d)=>items.forEach(item=>{
  for(const field of Object.keys(fieldLabels)){
   const date=dateAt(w,d),key=activityKey(date,item,field);
-  baseline.set(key,item[field]??(field==='teacher'&&stampActivities.has(item.title)?'교사 개인 도장':''));
+  baseline.set(key,item[field]??(field==='teacher'&&stampActivities.has(item.title)?'교과 교사 이름이 새겨진 개인 도장':''));
   historyLabels.set(key,[date,item.period,item.title,fieldLabels[field]].join(' · '));
  }
 })));
