@@ -1878,7 +1878,7 @@ rows.addEventListener('click',event=>{
 function scheduleCategory(item){
  if(item.title==='독서활동')return 'reading';
  if(/시청|영화 감상/.test(item.title))return 'screening';
- if(/미니올림픽|스포츠|AI모션 트레이닝/.test(item.title))return 'sport';
+ if(/미니올림픽|스포츠|AI 게임 대결/.test(item.title))return 'sport';
  return item.type||'study';
 }
 // Assign each activity one shade across dates, accounting for its same-category neighbours.
