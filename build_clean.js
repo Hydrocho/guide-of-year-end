@@ -1304,7 +1304,7 @@ function changeField(key,value){
 function activityKey(date,item,field){
  return 'activity/'+date+'/'+(item.storageSlot??item.start)+'/'+field;
 }
-const fieldLabels={description:'진행 방법',school:'교무실 수령',personal:'학생 개인 준비',teacher:'교사 개인 준비'};
+const fieldLabels={description:'진행 방법',school:'교무실 수령',personal:'학생 준비 사항',teacher:'교과 교사 준비 사항'};
 const stampActivities=new Set(['독서활동','영어단어 공부','국어어휘 공부','총정리복습']);
 weeks.forEach(([,days],w)=>days.forEach((items,d)=>items.forEach(item=>{
  for(const field of Object.keys(fieldLabels)){
