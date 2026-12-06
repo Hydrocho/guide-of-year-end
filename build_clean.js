@@ -77,6 +77,7 @@ body {
 .view-toolbar .save-controls { margin: 0 0 4px auto; }
 .view-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 .view-tab {
@@ -418,15 +419,25 @@ tbody td:last-child {
   justify-content: center;
   flex-shrink: 0;
 }
-#dayTitle {
+.details-title-wrap h2 {
   font-size: 1.32rem;
   font-weight: 800;
   color: var(--text-main);
   letter-spacing: -0.03em;
   margin: 0;
 }
-/* Activity rows */
-#rows {
+#messageDetails .details-title-wrap { flex-wrap: wrap; }
+#copyNoticeStatus { font-size: .85rem; color: var(--text-sub); }
+#dailyNotices .row-title { color: #1e40af; }
+/* Activity and message rows */
+.overview-editor { display: grid; gap: 4px; padding: 6px 8px; }
+.overview-editor textarea { width: 100%; padding: 6px; font: inherit; color: inherit; border: 1px solid var(--border-subtle); resize: vertical; }
+.notice-body { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.message-periods { list-style: none; margin: 0; padding: 0; }
+@media (min-width: 769px) {
+  .message-periods .notice-body { grid-column: 2 / -1; }
+}
+.detail-rows {
   border: 1px solid var(--border-subtle);
   background: var(--bg-card);
 }
@@ -438,7 +449,7 @@ tbody td:last-child {
   padding: 4px 8px;
   scroll-margin: 12px;
 }
-#rows > .row + .row { border-top: 2px solid #b6c4d4; }
+.detail-rows > .row + .row { border-top: 2px solid #b6c4d4; }
 .row.selected {
   background: #f5f9ff;
   box-shadow: inset 0 0 0 3px var(--primary);
@@ -798,6 +809,10 @@ textarea[data-field]:focus-visible {
       </svg>
       일일 시간표
     </button>
+    <button type="button" class="view-tab" role="tab" id="messages-tab" aria-controls="messages" aria-selected="false" tabindex="-1">
+      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 4h18v13H9l-6 4z M7 9h10 M7 13h7"/></svg>
+      일자별 안내 메시지
+    </button>
     <button type="button" class="view-tab" role="tab" id="prizes-tab" aria-controls="prizes" aria-selected="false" tabindex="-1">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="12" cy="8" r="7"></circle>
@@ -893,7 +908,39 @@ textarea[data-field]:focus-visible {
           <h2 id="dayTitle"></h2>
         </div>
       </div>
-      <div id="rows"></div>
+      <label class="overview-editor detail-rows">
+        <strong class="row-title">오늘의 종합 안내</strong>
+        <textarea id="dayOverview" rows="2" maxlength="16000" disabled placeholder="오늘 전체에 해당하는 안내를 입력하세요."></textarea>
+      </label>
+      <div class="detail-rows" id="rows"></div>
+    </section>
+  </div>
+
+  <div class="workspace" role="tabpanel" id="messages" aria-labelledby="messages-tab" hidden>
+    <section class="details" id="messageDetails" tabindex="-1">
+      <div class="details-top">
+        <div class="details-title-wrap">
+          <div class="details-icon-chip">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="8" y1="6" x2="21" y2="6"></line>
+              <line x1="8" y1="12" x2="21" y2="12"></line>
+              <line x1="8" y1="18" x2="21" y2="18"></line>
+              <line x1="3" y1="6" x2="3.01" y2="6"></line>
+              <line x1="3" y1="12" x2="3.01" y2="12"></line>
+              <line x1="3" y1="18" x2="3.01" y2="18"></line>
+            </svg>
+          </div>
+          <h2>일자별 안내 메시지</h2>
+          <button type="button" id="copyNotices" class="action" disabled>전체 복사</button>
+          <button type="button" class="action" id="downloadNotices" disabled>서식 파일 받기 (RTF)</button>
+          <span id="copyNoticeStatus" role="status"></span>
+        </div>
+      </div>
+      <div class="overview-editor detail-rows">
+        <strong class="row-title">오늘의 종합 안내</strong>
+        <div id="noticeOverview" class="notice-body" hidden></div>
+      </div>
+      <ol id="dailyNotices" class="detail-rows message-periods"></ol>
     </section>
   </div>
 
@@ -1163,20 +1210,27 @@ textarea[data-field]:focus-visible {
 
 <script>
 const viewTabs = Array.from(document.querySelectorAll('.view-tab'));
+const scheduleCalendar = document.querySelector('#schedule .calendar');
+const scheduleAgenda = document.querySelector('#schedule .agenda');
 function selectView(selected) {
+  const panel = document.getElementById(selected.getAttribute('aria-controls'));
+  if (panel.classList.contains('workspace') && scheduleAgenda.parentElement !== panel) {
+    panel.prepend(scheduleCalendar, scheduleAgenda);
+  }
   for (const tab of viewTabs) {
     const active = tab === selected;
     tab.setAttribute('aria-selected', String(active));
     tab.tabIndex = active ? 0 : -1;
     document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
   }
+  if(panel.id==='messages')renderDailyNotices();
   selected.focus();
 }
 const accessDialog=document.getElementById('accessDialog');
 const accessPassword=document.getElementById('accessPassword');
 let requestedTab=null;
 function requestView(tab) {
-  if(tab.id==='schedule-tab'||tab.getAttribute('aria-selected')==='true'){
+  if(tab.id==='schedule-tab'||tab.id==='messages-tab'||tab.getAttribute('aria-selected')==='true'){
     selectView(tab);
     return;
   }
@@ -1246,15 +1300,141 @@ function changeField(key,value){
  el('fileStatus').textContent='';
  updateChangeStatus();
 }
-const fieldLabels={description:'진행 방법',school:'학교 제공',personal:'학생 개인 준비',teacher:'교사 개인 준비'};
+// Keep saved activity fields attached to their program when a timetable is reordered.
+function activityKey(date,item,field){
+ return 'activity/'+date+'/'+(item.storageSlot??item.start)+'/'+field;
+}
+const fieldLabels={description:'진행 방법',school:'교무실 수령',personal:'학생 개인 준비',teacher:'교사 개인 준비'};
 const stampActivities=new Set(['독서활동','영어단어 공부','국어어휘 공부','총정리복습']);
 weeks.forEach(([,days],w)=>days.forEach((items,d)=>items.forEach(item=>{
  for(const field of Object.keys(fieldLabels)){
-  const date=dateAt(w,d),key='activity/'+date+'/'+item.start+'/'+field;
+  const date=dateAt(w,d),key=activityKey(date,item,field);
   baseline.set(key,item[field]??(field==='teacher'&&stampActivities.has(item.title)?'교사 개인 도장':''));
   historyLabels.set(key,[date,item.period,item.title,fieldLabels[field]].join(' · '));
  }
 })));
+function overviewKey(date){return 'notice/day/'+date}
+weeks.forEach(([,days],w)=>days.forEach((items,d)=>{
+ if(!items.length)return;
+ const date=dateAt(w,d),key=overviewKey(date);
+ baseline.set(key,'');
+ historyLabels.set(key,date+' · 오늘의 종합 안내');
+}));
+el('dayOverview').oninput=event=>{
+ touched=true;
+ changeField(overviewKey(dateAt(week,day)),event.target.value);
+};
+function renderDailyNotices(){
+ const rows=[];
+ function addRow(period,title,text,start){
+  const body=(title?'<strong class="row-title">'+escapeText(title)+'</strong>':'')
+   +(text?'<div>'+escapeText(text)+'</div>':'');
+  rows.push('<li class="row'+(start && start===active?' selected':'')+'" tabindex="-1" data-start="'+start+'"><div class="period"><span class="period-pill">'+escapeText(period)+'</span></div><div class="notice-body">'+body+'</div></li>');
+ }
+ const date=dateAt(week,day);
+ const overview=currentValue(overviewKey(date))||'';
+ el('noticeOverview').textContent=overview;
+ el('noticeOverview').hidden=!overview.trim();
+ const items=weeks[week][1][day];
+ for(let period=1;period<=7;){
+  const item=items.find(entry=>entry.start===period);
+  if(item){
+   const activity=editedActivity(item,date);
+   const lines=[];
+   for(const field of ['school','personal','teacher']){
+    if(activity[field]?.trim())lines.push('  ['+fieldLabels[field]+'] · '+activity[field].trim());
+   }
+   if(activity.description?.trim())lines.push(activity.description.replace(/^(?=\\S|[^\\S\\r\\n]+\\S)/gm,'    '));
+   addRow(item.period,item.title,lines.join('\\n')||'(준비중)',period);
+   period+=item.span;
+  }else{
+   addRow(period+'교시','','(준비중)',period);
+   period++;
+  }
+ }
+ el('dailyNotices').innerHTML=rows.join('');
+ el('copyNoticeStatus').textContent='';
+}
+function rtfText(value){
+ return value.replace(/\\r\\n?|\\n|[\\\\{}]|[^\\x20-\\x7e]/g,ch=>{
+  if(ch==='\\n'||ch[0]==='\\r')return '\\\\line ';
+  if('\\\\{}'.includes(ch))return '\\\\'+ch;
+  const code=ch.charCodeAt(0);
+  return '\\\\u'+(code>32767?code-65536:code)+'?';
+ });
+}
+function noticeClipboardContent(){
+ const heading=el('range').textContent+' · 일자별 안내 메시지';
+ const plain=[heading];
+ const rich=['<p><b style="font-weight:700;color:#0f172a;font-size:18px">'+escapeText(heading)+'</b></p>'];
+ const rtf=['{\\\\rtf1\\\\ansi\\\\uc1{\\\\fonttbl{\\\\f0\\\\fnil\\\\fcharset129 Malgun Gothic;}}'
+  +'{\\\\colortbl;\\\\red15\\\\green23\\\\blue42;\\\\red15\\\\green118\\\\blue110;\\\\red30\\\\green64\\\\blue175;}'
+  +'\\\\f0\\\\fs20{\\\\b\\\\cf1\\\\fs24 '+rtfText(heading)+'}'];
+ const overview=el('noticeOverview').textContent;
+ if(overview.trim()){
+  plain.push(overview);
+  rich.push('<p>'+escapeText(overview).replace(/^ +/gm,spaces=>'&nbsp;'.repeat(spaces.length)).replace(/\\r\\n?|\\n/g,'<br>')+'</p>');
+  rtf.push('\\\\par\\\\par '+rtfText(overview));
+ }
+ for(const row of el('dailyNotices').children){
+  const period=row.querySelector('.period-pill').textContent;
+  const title=row.querySelector('.row-title')?.textContent||'';
+  const label='['+period+']'+(title?' '+title:'');
+  const body=row.querySelector('.notice-body > div')?.textContent||'';
+  plain.push(label+'\\n'+body);
+  rich.push('<p><b style="font-weight:700;color:#1e40af">'+escapeText(label)+'</b><br>'
+   +escapeText(body).replace(/^ +/gm,spaces=>'&nbsp;'.repeat(spaces.length)).replace(/\\r\\n?|\\n/g,'<br>')+'</p>');
+  rtf.push('\\\\par\\\\par {\\\\b\\\\cf3 '+rtfText(label)+'}\\\\line '+rtfText(body));
+ }
+ return {'text/plain':plain.join('\\n\\n'),'text/html':rich.join(''),'text/rtf':rtf.join('')+'}'};
+}
+el('downloadNotices').onclick=()=>{
+ const content=noticeClipboardContent();
+ const url=URL.createObjectURL(new Blob([content['text/rtf']],{type:'application/rtf'}));
+ const link=document.createElement('a');
+ link.href=url;
+ link.download=dateAt(week,day)+' 일자별 안내 메시지.rtf';
+ link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+ el('copyNoticeStatus').textContent='RTF 파일을 Word에서 열고 전체 선택 후 복사해 붙여넣으세요.';
+};
+function copyWithEvent(content){
+ let written=false;
+ function onCopy(event){
+  if(!event.clipboardData)return;
+  for(const [type,value] of Object.entries(content))event.clipboardData.setData(type,value);
+  event.preventDefault();
+  written=true;
+ }
+ document.addEventListener('copy',onCopy);
+ try{return document.execCommand('copy') && written}
+ finally{document.removeEventListener('copy',onCopy)}
+}
+el('copyNotices').onclick=async()=>{
+ const content=noticeClipboardContent();
+ const status=el('copyNoticeStatus');
+ try{
+  if(!navigator.clipboard?.write || !window.ClipboardItem)throw Error();
+  const formats={};
+  for(const [type,value] of Object.entries(content)){
+   if(type==='text/rtf' && !ClipboardItem.supports?.(type))continue;
+   formats[type]=new Blob([value],{type});
+  }
+  await navigator.clipboard.write([new ClipboardItem(formats)]);
+ }catch{
+  try{
+   if(!copyWithEvent(content)){
+    await navigator.clipboard.writeText(content['text/plain']);
+    status.textContent='일반 텍스트로 복사했습니다.';
+    return;
+   }
+  }catch{
+   status.textContent='복사할 수 없습니다. 브라우저의 클립보드 권한을 확인해 주세요.';
+   return;
+  }
+ }
+ status.textContent='안내 메시지 전체를 복사했습니다.';
+};
 document.querySelectorAll('#prizes table').forEach((table,t)=>{
  const section=table.closest('section'),body=table.tBodies[0];
  const headers=Array.from(table.tHead.rows[0].cells,cell=>cell.textContent.trim());
@@ -1526,7 +1706,7 @@ historyDialog.onclose=()=>{historyRequest++};
 function editedActivity(item,date){
  const result={...item};
  for(const field of Object.keys(fieldLabels)){
-  result[field]=currentValue('activity/'+date+'/'+item.start+'/'+field);
+  result[field]=currentValue(activityKey(date,item,field));
  }
  return result;
 }
@@ -1558,6 +1738,7 @@ function applySnapshot({version,state}){
  }
  prizeTables.forEach(table=>table.refresh());
  el('memoText').value=currentValue('memo');
+ renderDailyNotices();
  for(const [key,parts] of groupedRules){
   if(!Object.hasOwn(state,key))baseline.set(key,groupText(parts,baseline));
  }
@@ -1611,7 +1792,6 @@ el('nameForm').onsubmit=async event=>{
   updateChangeStatus();
  }
 };
-function editKey(start){return dateAt(week,day)+'/'+start}
 const rows=el('rows');
 function selectActivityRow(event){
  const row=event.target.closest('article[data-start]');
@@ -1630,7 +1810,8 @@ rows.oninput=event=>{
  const field=event.target;
  if(!field.matches('textarea[data-field]'))return;
  const row=field.closest('article'),start=Number(row.dataset.start);
- changeField('activity/'+editKey(start)+'/'+field.dataset.field,field.value);
+ const item=weeks[week][1][day].find(entry=>entry.start===start);
+ changeField(activityKey(dateAt(week,day),item,field.dataset.field),field.value);
 };
 function fieldMarkup(item,field){
  const placeholder = field==='description' ? '활동 진행 방법을 입력하세요'
@@ -1759,9 +1940,13 @@ function render(){
  updateChangeStatus();
  const dailyEntries=weeks[week][1];
  const iso=dateAt(week,day);
+ el('copyNotices').disabled=el('downloadNotices').disabled=false;
+ el('dayOverview').disabled=!dailyEntries[day].length;
+ el('dayOverview').value=currentValue(overviewKey(iso))||'';
  el('range').textContent=iso.slice(0,4)+'년 '+Number(iso.slice(5,7))+'월 '+Number(iso.slice(8))+'일 ('+dow[day]+')';
  renderCalendar();
  renderTimetable();
+ renderDailyNotices();
  el('dayTitle').textContent='교시별 활동 안내'+(week===1 && day<2?' · 지필평가':'');
  el('rows').innerHTML=dailyEntries[day].map(base=>{
   const e=editedActivity(base,iso);
@@ -1784,7 +1969,7 @@ function render(){
      +'<div class=\"sup-card school-card\">'
        +'<b class=\"sup-label\">'
          +'<svg width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 19.5A2.5 2.5 0 0 1 6.5 17H20\"></path><path d=\"M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z\"></path></svg>'
-         +'학교 제공'
+         +'교무실 수령'
        +'</b>'
        +fieldMarkup(e,'school')
      +'</div>'
@@ -1803,7 +1988,13 @@ function render(){
 el('grid').onclick=e=>{
  const btn=e.target.closest('button');if(!btn)return;
  touched=true;day=Number(btn.dataset.day);active=Number(btn.dataset.period||0);render();
- const target=active?el('item-'+active):el('details');target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});
+ let target;
+ if(el('messages').hidden){
+  target=active?el('item-'+active):el('details');
+ }else{
+  target=active?el('dailyNotices').querySelector('[data-start="'+active+'"]'):el('messageDetails');
+ }
+ target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});
 };
 function initialize(date){
  if(touched)return;

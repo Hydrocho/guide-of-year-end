@@ -38,7 +38,7 @@ begin
     raise exception 'Invalid year-end revision' using errcode = '22023';
   end if;
   if exists (select 1 from jsonb_each(delta) as field
-    where field.key !~ '^(memo|activity/20[0-9]{2}-[0-9]{2}-[0-9]{2}/[1-7]/(description|school|personal|teacher)|rule/(bottle|curling|bounce|rolling|cham|rps)/(title|goal|note|video|teams|record|methodText|operationsText|label[0-3]|fact[0-3]|step[0-5]|common[0-4])|prize/[01]/order|prize/(0/([0-9]|1[01])|1/([0-9]|1[0-6])|[01]/n[0-9a-f]{20})/([0-4]|row))$'
+    where field.key !~ '^(memo|notice/day/20[0-9]{2}-[0-9]{2}-[0-9]{2}|activity/20[0-9]{2}-[0-9]{2}-[0-9]{2}/[1-7]/(description|school|personal|teacher)|rule/(bottle|curling|bounce|rolling|cham|rps)/(title|goal|note|video|teams|record|methodText|operationsText|label[0-3]|fact[0-3]|step[0-5]|common[0-4])|prize/[01]/order|prize/(0/([0-9]|1[01])|1/([0-9]|1[0-6])|[01]/n[0-9a-f]{20})/([0-4]|row))$'
        or (field.key like 'prize/%/order' and field.value #>> '{}' !~ '^(([0-9]{1,2}|n[0-9a-f]{20})(,([0-9]{1,2}|n[0-9a-f]{20}))*)?$')
        or (field.key like 'prize/%/row' and field.value #>> '{}' not in ('추가됨','삭제됨'))
        or jsonb_typeof(field.value) <> 'string'

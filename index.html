@@ -65,6 +65,7 @@ body {
 .view-toolbar .save-controls { margin: 0 0 4px auto; }
 .view-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 .view-tab {
@@ -406,15 +407,25 @@ tbody td:last-child {
   justify-content: center;
   flex-shrink: 0;
 }
-#dayTitle {
+.details-title-wrap h2 {
   font-size: 1.32rem;
   font-weight: 800;
   color: var(--text-main);
   letter-spacing: -0.03em;
   margin: 0;
 }
-/* Activity rows */
-#rows {
+#messageDetails .details-title-wrap { flex-wrap: wrap; }
+#copyNoticeStatus { font-size: .85rem; color: var(--text-sub); }
+#dailyNotices .row-title { color: #1e40af; }
+/* Activity and message rows */
+.overview-editor { display: grid; gap: 4px; padding: 6px 8px; }
+.overview-editor textarea { width: 100%; padding: 6px; font: inherit; color: inherit; border: 1px solid var(--border-subtle); resize: vertical; }
+.notice-body { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.message-periods { list-style: none; margin: 0; padding: 0; }
+@media (min-width: 769px) {
+  .message-periods .notice-body { grid-column: 2 / -1; }
+}
+.detail-rows {
   border: 1px solid var(--border-subtle);
   background: var(--bg-card);
 }
@@ -426,7 +437,7 @@ tbody td:last-child {
   padding: 4px 8px;
   scroll-margin: 12px;
 }
-#rows > .row + .row { border-top: 2px solid #b6c4d4; }
+.detail-rows > .row + .row { border-top: 2px solid #b6c4d4; }
 .row.selected {
   background: #f5f9ff;
   box-shadow: inset 0 0 0 3px var(--primary);
@@ -786,6 +797,10 @@ textarea[data-field]:focus-visible {
       </svg>
       일일 시간표
     </button>
+    <button type="button" class="view-tab" role="tab" id="messages-tab" aria-controls="messages" aria-selected="false" tabindex="-1">
+      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 4h18v13H9l-6 4z M7 9h10 M7 13h7"/></svg>
+      일자별 안내 메시지
+    </button>
     <button type="button" class="view-tab" role="tab" id="prizes-tab" aria-controls="prizes" aria-selected="false" tabindex="-1">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="12" cy="8" r="7"></circle>
@@ -881,7 +896,39 @@ textarea[data-field]:focus-visible {
           <h2 id="dayTitle"></h2>
         </div>
       </div>
-      <div id="rows"></div>
+      <label class="overview-editor detail-rows">
+        <strong class="row-title">오늘의 종합 안내</strong>
+        <textarea id="dayOverview" rows="2" maxlength="16000" disabled placeholder="오늘 전체에 해당하는 안내를 입력하세요."></textarea>
+      </label>
+      <div class="detail-rows" id="rows"></div>
+    </section>
+  </div>
+
+  <div class="workspace" role="tabpanel" id="messages" aria-labelledby="messages-tab" hidden>
+    <section class="details" id="messageDetails" tabindex="-1">
+      <div class="details-top">
+        <div class="details-title-wrap">
+          <div class="details-icon-chip">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="8" y1="6" x2="21" y2="6"></line>
+              <line x1="8" y1="12" x2="21" y2="12"></line>
+              <line x1="8" y1="18" x2="21" y2="18"></line>
+              <line x1="3" y1="6" x2="3.01" y2="6"></line>
+              <line x1="3" y1="12" x2="3.01" y2="12"></line>
+              <line x1="3" y1="18" x2="3.01" y2="18"></line>
+            </svg>
+          </div>
+          <h2>일자별 안내 메시지</h2>
+          <button type="button" id="copyNotices" class="action" disabled>전체 복사</button>
+          <button type="button" class="action" id="downloadNotices" disabled>서식 파일 받기 (RTF)</button>
+          <span id="copyNoticeStatus" role="status"></span>
+        </div>
+      </div>
+      <div class="overview-editor detail-rows">
+        <strong class="row-title">오늘의 종합 안내</strong>
+        <div id="noticeOverview" class="notice-body" hidden></div>
+      </div>
+      <ol id="dailyNotices" class="detail-rows message-periods"></ol>
     </section>
   </div>
 
@@ -1151,20 +1198,27 @@ textarea[data-field]:focus-visible {
 
 <script>
 const viewTabs = Array.from(document.querySelectorAll('.view-tab'));
+const scheduleCalendar = document.querySelector('#schedule .calendar');
+const scheduleAgenda = document.querySelector('#schedule .agenda');
 function selectView(selected) {
+  const panel = document.getElementById(selected.getAttribute('aria-controls'));
+  if (panel.classList.contains('workspace') && scheduleAgenda.parentElement !== panel) {
+    panel.prepend(scheduleCalendar, scheduleAgenda);
+  }
   for (const tab of viewTabs) {
     const active = tab === selected;
     tab.setAttribute('aria-selected', String(active));
     tab.tabIndex = active ? 0 : -1;
     document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
   }
+  if(panel.id==='messages')renderDailyNotices();
   selected.focus();
 }
 const accessDialog=document.getElementById('accessDialog');
 const accessPassword=document.getElementById('accessPassword');
 let requestedTab=null;
 function requestView(tab) {
-  if(tab.id==='schedule-tab'||tab.getAttribute('aria-selected')==='true'){
+  if(tab.id==='schedule-tab'||tab.id==='messages-tab'||tab.getAttribute('aria-selected')==='true'){
     selectView(tab);
     return;
   }
@@ -2087,56 +2141,61 @@ const weeks = [
               "start": 1,
               "span": 1,
               "period": "1교시",
-              "title": "독서활동",
-              "area": "독서(R)",
-              "description": "(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.",
-              "school": "독서일지",
-              "personal": "읽을 책, 필기구",
-              "type": ""
-            },
-            {
-              "start": 2,
-              "span": 1,
-              "period": "2교시",
-              "title": "총정리복습",
-              "area": "독서(R)",
-              "description": "(1) 학생이 학습 노트를 보며 올해 배운 내용을 스스로 정리하게 합니다.\n(2) 틀렸거나 어려웠던 문제를 골라 다시 풀게 합니다.",
-              "school": "",
-              "personal": "학습 노트, 필기구",
-              "type": ""
-            },
-            {
-              "start": 3,
-              "span": 1,
-              "period": "3교시",
               "title": "골든벨 및 받아쓰기",
               "area": "독서(R)",
               "description": "(1) 골든벨: 그동안 공부한 영어단어·국어어휘에서 문제를 내고, 학생은 카훗에 접속합니다.\n(2) 지도교사의 안내에 따라 카훗을 통해 골든벨 대회를 실시합니다.\n(3) 대회 결과에 따라 우수 학생에게 상품을 제공합니다.\n※ 문항은 L자 파일에 모은 학습지에서 출제하고, 상품은 미리 준비해 주세요.",
               "school": "",
               "personal": "필기구",
-              "type": ""
+              "type": "",
+              "storageSlot": 3
             },
             {
-              "start": 4,
+              "start": 2,
               "span": 1,
-              "period": "4교시",
-              "title": "소원팔찌 만들기 (소원나누기)",
+              "period": "2교시",
+              "title": "소원팔찌 만들기 (소원나무)",
               "area": "예술(A)",
               "description": "(1) 마크라메 팔찌 재료를 1인 1세트씩 나눠 줍니다.\n(2) 매듭 방법을 시범 보인 뒤 학생이 소원을 떠올리며 팔찌를 만듭니다.\n(3) 완성 후 팔찌에 담은 소원을 짝이나 학급과 나눕니다.",
               "school": "마크라메 팔찌 재료",
               "personal": "별도 준비 없음",
-              "type": "creative"
+              "type": "creative",
+              "storageSlot": 4
             },
             {
-              "start": 5,
+              "start": 3,
               "span": 2,
-              "period": "5~6교시",
+              "period": "3~4교시",
               "title": "댄스영상 시청 및 심사",
               "area": "예술(A)",
               "description": "(1) 제출된 댄스영상을 함께 시청합니다.\n(2) 작품별로 인상 깊은 점과 점수를 심사표에 기록하게 합니다.\n※ 심사표 양식과 심사 기준을 미리 준비해 주세요. 상품 배부는 1/5입니다.",
               "school": "",
               "personal": "필기구",
-              "type": ""
+              "type": "",
+              "storageSlot": 5
+            },
+            {
+              "start": 5,
+              "span": 1,
+              "period": "5교시",
+              "title": "Game 대회 (학생 자치부)",
+              "area": "학생 자치부",
+              "description": "",
+              "school": "",
+              "personal": "",
+              "type": "event",
+              "storageSlot": 6
+            },
+            {
+              "start": 6,
+              "span": 1,
+              "period": "6교시",
+              "title": "작은 음악회 (학생 자치부)",
+              "area": "학생 자치부",
+              "description": "",
+              "school": "",
+              "personal": "",
+              "type": "event",
+              "storageSlot": 2
             },
             {
               "start": 7,
@@ -2296,15 +2355,141 @@ function changeField(key,value){
  el('fileStatus').textContent='';
  updateChangeStatus();
 }
-const fieldLabels={description:'진행 방법',school:'학교 제공',personal:'학생 개인 준비',teacher:'교사 개인 준비'};
+// Keep saved activity fields attached to their program when a timetable is reordered.
+function activityKey(date,item,field){
+ return 'activity/'+date+'/'+(item.storageSlot??item.start)+'/'+field;
+}
+const fieldLabels={description:'진행 방법',school:'교무실 수령',personal:'학생 개인 준비',teacher:'교사 개인 준비'};
 const stampActivities=new Set(['독서활동','영어단어 공부','국어어휘 공부','총정리복습']);
 weeks.forEach(([,days],w)=>days.forEach((items,d)=>items.forEach(item=>{
  for(const field of Object.keys(fieldLabels)){
-  const date=dateAt(w,d),key='activity/'+date+'/'+item.start+'/'+field;
+  const date=dateAt(w,d),key=activityKey(date,item,field);
   baseline.set(key,item[field]??(field==='teacher'&&stampActivities.has(item.title)?'교사 개인 도장':''));
   historyLabels.set(key,[date,item.period,item.title,fieldLabels[field]].join(' · '));
  }
 })));
+function overviewKey(date){return 'notice/day/'+date}
+weeks.forEach(([,days],w)=>days.forEach((items,d)=>{
+ if(!items.length)return;
+ const date=dateAt(w,d),key=overviewKey(date);
+ baseline.set(key,'');
+ historyLabels.set(key,date+' · 오늘의 종합 안내');
+}));
+el('dayOverview').oninput=event=>{
+ touched=true;
+ changeField(overviewKey(dateAt(week,day)),event.target.value);
+};
+function renderDailyNotices(){
+ const rows=[];
+ function addRow(period,title,text,start){
+  const body=(title?'<strong class="row-title">'+escapeText(title)+'</strong>':'')
+   +(text?'<div>'+escapeText(text)+'</div>':'');
+  rows.push('<li class="row'+(start && start===active?' selected':'')+'" tabindex="-1" data-start="'+start+'"><div class="period"><span class="period-pill">'+escapeText(period)+'</span></div><div class="notice-body">'+body+'</div></li>');
+ }
+ const date=dateAt(week,day);
+ const overview=currentValue(overviewKey(date))||'';
+ el('noticeOverview').textContent=overview;
+ el('noticeOverview').hidden=!overview.trim();
+ const items=weeks[week][1][day];
+ for(let period=1;period<=7;){
+  const item=items.find(entry=>entry.start===period);
+  if(item){
+   const activity=editedActivity(item,date);
+   const lines=[];
+   for(const field of ['school','personal','teacher']){
+    if(activity[field]?.trim())lines.push('  ['+fieldLabels[field]+'] · '+activity[field].trim());
+   }
+   if(activity.description?.trim())lines.push(activity.description.replace(/^(?=\S|[^\S\r\n]+\S)/gm,'    '));
+   addRow(item.period,item.title,lines.join('\n')||'(준비중)',period);
+   period+=item.span;
+  }else{
+   addRow(period+'교시','','(준비중)',period);
+   period++;
+  }
+ }
+ el('dailyNotices').innerHTML=rows.join('');
+ el('copyNoticeStatus').textContent='';
+}
+function rtfText(value){
+ return value.replace(/\r\n?|\n|[\\{}]|[^\x20-\x7e]/g,ch=>{
+  if(ch==='\n'||ch[0]==='\r')return '\\line ';
+  if('\\{}'.includes(ch))return '\\'+ch;
+  const code=ch.charCodeAt(0);
+  return '\\u'+(code>32767?code-65536:code)+'?';
+ });
+}
+function noticeClipboardContent(){
+ const heading=el('range').textContent+' · 일자별 안내 메시지';
+ const plain=[heading];
+ const rich=['<p><b style="font-weight:700;color:#0f172a;font-size:18px">'+escapeText(heading)+'</b></p>'];
+ const rtf=['{\\rtf1\\ansi\\uc1{\\fonttbl{\\f0\\fnil\\fcharset129 Malgun Gothic;}}'
+  +'{\\colortbl;\\red15\\green23\\blue42;\\red15\\green118\\blue110;\\red30\\green64\\blue175;}'
+  +'\\f0\\fs20{\\b\\cf1\\fs24 '+rtfText(heading)+'}'];
+ const overview=el('noticeOverview').textContent;
+ if(overview.trim()){
+  plain.push(overview);
+  rich.push('<p>'+escapeText(overview).replace(/^ +/gm,spaces=>'&nbsp;'.repeat(spaces.length)).replace(/\r\n?|\n/g,'<br>')+'</p>');
+  rtf.push('\\par\\par '+rtfText(overview));
+ }
+ for(const row of el('dailyNotices').children){
+  const period=row.querySelector('.period-pill').textContent;
+  const title=row.querySelector('.row-title')?.textContent||'';
+  const label='['+period+']'+(title?' '+title:'');
+  const body=row.querySelector('.notice-body > div')?.textContent||'';
+  plain.push(label+'\n'+body);
+  rich.push('<p><b style="font-weight:700;color:#1e40af">'+escapeText(label)+'</b><br>'
+   +escapeText(body).replace(/^ +/gm,spaces=>'&nbsp;'.repeat(spaces.length)).replace(/\r\n?|\n/g,'<br>')+'</p>');
+  rtf.push('\\par\\par {\\b\\cf3 '+rtfText(label)+'}\\line '+rtfText(body));
+ }
+ return {'text/plain':plain.join('\n\n'),'text/html':rich.join(''),'text/rtf':rtf.join('')+'}'};
+}
+el('downloadNotices').onclick=()=>{
+ const content=noticeClipboardContent();
+ const url=URL.createObjectURL(new Blob([content['text/rtf']],{type:'application/rtf'}));
+ const link=document.createElement('a');
+ link.href=url;
+ link.download=dateAt(week,day)+' 일자별 안내 메시지.rtf';
+ link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+ el('copyNoticeStatus').textContent='RTF 파일을 Word에서 열고 전체 선택 후 복사해 붙여넣으세요.';
+};
+function copyWithEvent(content){
+ let written=false;
+ function onCopy(event){
+  if(!event.clipboardData)return;
+  for(const [type,value] of Object.entries(content))event.clipboardData.setData(type,value);
+  event.preventDefault();
+  written=true;
+ }
+ document.addEventListener('copy',onCopy);
+ try{return document.execCommand('copy') && written}
+ finally{document.removeEventListener('copy',onCopy)}
+}
+el('copyNotices').onclick=async()=>{
+ const content=noticeClipboardContent();
+ const status=el('copyNoticeStatus');
+ try{
+  if(!navigator.clipboard?.write || !window.ClipboardItem)throw Error();
+  const formats={};
+  for(const [type,value] of Object.entries(content)){
+   if(type==='text/rtf' && !ClipboardItem.supports?.(type))continue;
+   formats[type]=new Blob([value],{type});
+  }
+  await navigator.clipboard.write([new ClipboardItem(formats)]);
+ }catch{
+  try{
+   if(!copyWithEvent(content)){
+    await navigator.clipboard.writeText(content['text/plain']);
+    status.textContent='일반 텍스트로 복사했습니다.';
+    return;
+   }
+  }catch{
+   status.textContent='복사할 수 없습니다. 브라우저의 클립보드 권한을 확인해 주세요.';
+   return;
+  }
+ }
+ status.textContent='안내 메시지 전체를 복사했습니다.';
+};
 document.querySelectorAll('#prizes table').forEach((table,t)=>{
  const section=table.closest('section'),body=table.tBodies[0];
  const headers=Array.from(table.tHead.rows[0].cells,cell=>cell.textContent.trim());
@@ -2576,7 +2761,7 @@ historyDialog.onclose=()=>{historyRequest++};
 function editedActivity(item,date){
  const result={...item};
  for(const field of Object.keys(fieldLabels)){
-  result[field]=currentValue('activity/'+date+'/'+item.start+'/'+field);
+  result[field]=currentValue(activityKey(date,item,field));
  }
  return result;
 }
@@ -2608,6 +2793,7 @@ function applySnapshot({version,state}){
  }
  prizeTables.forEach(table=>table.refresh());
  el('memoText').value=currentValue('memo');
+ renderDailyNotices();
  for(const [key,parts] of groupedRules){
   if(!Object.hasOwn(state,key))baseline.set(key,groupText(parts,baseline));
  }
@@ -2661,7 +2847,6 @@ el('nameForm').onsubmit=async event=>{
   updateChangeStatus();
  }
 };
-function editKey(start){return dateAt(week,day)+'/'+start}
 const rows=el('rows');
 function selectActivityRow(event){
  const row=event.target.closest('article[data-start]');
@@ -2680,7 +2865,8 @@ rows.oninput=event=>{
  const field=event.target;
  if(!field.matches('textarea[data-field]'))return;
  const row=field.closest('article'),start=Number(row.dataset.start);
- changeField('activity/'+editKey(start)+'/'+field.dataset.field,field.value);
+ const item=weeks[week][1][day].find(entry=>entry.start===start);
+ changeField(activityKey(dateAt(week,day),item,field.dataset.field),field.value);
 };
 function fieldMarkup(item,field){
  const placeholder = field==='description' ? '활동 진행 방법을 입력하세요'
@@ -2809,9 +2995,13 @@ function render(){
  updateChangeStatus();
  const dailyEntries=weeks[week][1];
  const iso=dateAt(week,day);
+ el('copyNotices').disabled=el('downloadNotices').disabled=false;
+ el('dayOverview').disabled=!dailyEntries[day].length;
+ el('dayOverview').value=currentValue(overviewKey(iso))||'';
  el('range').textContent=iso.slice(0,4)+'년 '+Number(iso.slice(5,7))+'월 '+Number(iso.slice(8))+'일 ('+dow[day]+')';
  renderCalendar();
  renderTimetable();
+ renderDailyNotices();
  el('dayTitle').textContent='교시별 활동 안내'+(week===1 && day<2?' · 지필평가':'');
  el('rows').innerHTML=dailyEntries[day].map(base=>{
   const e=editedActivity(base,iso);
@@ -2834,7 +3024,7 @@ function render(){
      +'<div class="sup-card school-card">'
        +'<b class="sup-label">'
          +'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>'
-         +'학교 제공'
+         +'교무실 수령'
        +'</b>'
        +fieldMarkup(e,'school')
      +'</div>'
@@ -2853,7 +3043,13 @@ function render(){
 el('grid').onclick=e=>{
  const btn=e.target.closest('button');if(!btn)return;
  touched=true;day=Number(btn.dataset.day);active=Number(btn.dataset.period||0);render();
- const target=active?el('item-'+active):el('details');target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});
+ let target;
+ if(el('messages').hidden){
+  target=active?el('item-'+active):el('details');
+ }else{
+  target=active?el('dailyNotices').querySelector('[data-start="'+active+'"]'):el('messageDetails');
+ }
+ target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});
 };
 function initialize(date){
  if(touched)return;
@@ -2890,7 +3086,7 @@ async function checkTime(){
  }
  initialize(networkDate??new Date());
 }
-applySnapshot({"version":35,"state":{"memo":"- 교과 교사는 매 시간 교사 개인 도장으로 도장판에 1회 도장을 찍을 수 있다.\n\n- 미니 게임 '뚜껑 던지기'에서 뚜껑은 무엇으로? -> 물병 세우기 활동에서의 뚜껑을 재활용 한다.\n\n- 미니 게임 '탁구공 받기'에서 탁구공은 준비가 되었을까????\n\n-ai 모션 트레이닝에는 보상이 없나???","prize/0/0/1":"골든벨(각 반 1등)","prize/0/0/2":"학급 당 1명 * 3회","prize/0/0/3":"메달 초콜릿 1개\n치킨팝 1개","prize/0/0/4":"1명 * 10반 * 3회 = 30개\n1명 * 10반 * 3회 = 30개\n","prize/0/1/1":"미니올림픽(개인)\n-> 2개 종목","prize/0/1/2":"물병 세우기 학급당 1명\n뚜껑 던지기 학급당 1명","prize/0/1/3":"메달 초콜릿 20개\n치킨팝 20개","prize/0/1/4":"1명 *10반 *2경기 = 20개\n1명 *10반 *2경기 = 20개\n","prize/0/2/2":"학급 당 1명 * 1회","prize/0/2/4":"1명 * 10반 = 10개","prize/0/3/2":"1등\n1~10등","prize/0/3/3":"(1등) 치킨팝 1개\n(2~10등) 멘토스(aneka rosa) 각 1개\n","prize/0/3/4":"1명 * 10반 = 10개\n9명 * 10반 = 90개\n","prize/0/4/2":"학급 당 8명(2조)","prize/0/4/3":"스키틀즈 오리지널 8개","prize/0/4/4":"8개 * 10반 = 80개","prize/0/5/1":"도장판 누적","prize/0/5/2":"12개 완성\n24개 완성\n30개 완성","prize/0/5/3":"하리보 메가파티 336개\n트윅스 미니스 초코바 300개\n츄파춥스 사우어 벨트 젤리 264개\n","prize/0/5/4":"\n","prize/0/6/1":"골든벨 (각 반 2~ 10등)","prize/0/6/2":"학급당 10명 *  3회","prize/0/6/3":"재고 없음\n","prize/0/6/4":"재고 없음","prize/0/9/4":"총 3개반","prize/1/0/1":"16g ","prize/1/0/2":"60","prize/1/0/3":"골든벨","prize/1/1/1":"\n","prize/1/1/2":"70","prize/1/3/0":"멘토스 aneka rasa","prize/1/3/1":"\n","prize/1/3/2":"300","prize/1/4/1":"\n","prize/1/4/2":"300","prize/1/5/1":"\n","prize/1/5/2":"300","prize/1/6/1":"\n","prize/1/6/2":"336","prize/1/7/1":"\n","prize/1/7/2":"264","prize/1/8/1":"\n","prize/1/8/2":"32","prize/0/10/3":"크라운 마이쮸 ???개","prize/0/10/4":"\n","prize/0/11/1":"졸업영상","prize/0/11/2":"전체 학생 (대상 범위 확인)","prize/0/11/3":"크라운 새콤달콤 120개\n마이쮸","prize/0/11/4":"\n","prize/1/11/1":"\n","prize/1/12/1":"\n","prize/1/12/2":"120","prize/1/12/3":"졸업영상 시상 (전체)","prize/1/16/1":"\n","prize/1/16/2":"200","prize/0/7/row":"삭제됨","prize/0/8/row":"삭제됨","prize/0/order":"2,0,6,3,n01a236ca00cfaf63151b,1,n01a23524e2d0389aa656,4,5,9,11,10","prize/1/2/row":"삭제됨","prize/1/order":"0,n01a2352b6ca3c23c5fb8,1,3,4,5,6,7,8,9,10,11,12,16","prize/1/13/row":"삭제됨","prize/1/14/row":"삭제됨","prize/1/15/row":"삭제됨","activity/2026-12-07/1/school":"독서일지, L자 파일 최초 배부","activity/2026-12-07/2/school":"태블릿","activity/2026-12-08/2/school":"","activity/2026-12-18/2/school":"","activity/2026-12-21/2/school":"","activity/2026-12-28/3/school":"","activity/2026-12-29/2/school":"","activity/2026-12-30/2/school":"","activity/2026-12-07/2/personal":"","activity/2026-12-07/3/personal":"","activity/2026-12-07/6/personal":"","activity/2026-12-08/2/personal":"L자 파일, 필기구","activity/2026-12-10/3/personal":"필기구, 태블릿","activity/2026-12-18/2/personal":"태블릿","activity/2026-12-21/2/personal":"L자 파일, 필기구","activity/2026-12-23/4/personal":"필기구, 태블릿","activity/2026-12-28/3/personal":"태블릿","activity/2026-12-29/2/personal":"L자 파일, 필기구","activity/2026-12-30/2/personal":"태블릿","activity/2026-12-31/3/personal":"필기구, 태블릿","activity/2026-12-31/5/personal":"","prize/0/n01a23524e2d0389aa656/0":"경쟁 시상","prize/0/n01a23524e2d0389aa656/1":"미니올림픽(단체)\n-> 4개 종목","prize/0/n01a23524e2d0389aa656/2":"참참참 : 학급당 5명\n탁구공 받기 : 학급당 5명\n공굴리기 : 학급당 16명(2팀 중 1팀)\n가위바위보 : 학급당 5명","prize/0/n01a23524e2d0389aa656/3":"멘토스(aneka rosa) 5개 * 10학급\n멘토스 프루티 5개 * 10학급\n멘토스(aneka rosa) 16개 * 10학급\n멘토스 프루티 5개 * 10학급\n","prize/0/n01a23524e2d0389aa656/4":"5개 * 10학급 = 50개\n5개 * 10학급 = 50개\n16개 * 10학급 = 160개\n5개 * 10학급 = 50개\n","prize/0/n01a236ca00cfaf63151b/0":"경쟁 시상","prize/0/n01a236ca00cfaf63151b/1":"교과서 표지 꾸미기","prize/0/n01a236ca00cfaf63151b/2":"1등\n1~10등","prize/0/n01a236ca00cfaf63151b/3":"(1등) 치킨팝 1개\n(1~10등) 멘토스 프루티 각 1개\n** 멘토스 프루티 100개 남음","prize/0/n01a236ca00cfaf63151b/4":"1명 * 10반 = 10개\n10명 * 10반 = 100개\n\n","prize/1/n01a2352b6ca3c23c5fb8/3":"모의고사","prize/1/n01a236f506bac5208385/0":"계란판","prize/1/n01a236f506bac5208385/2":"140","prize/1/n01a236f52fb671fcc9e8/0":"생수 공병","prize/1/n01a236f52fb671fcc9e8/2":"150","activity/2026-12-07/1/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-07/2/description":"-클래스카드로 학습합니다.\n-진행 순서\n(1) 세트별로 암기 → 리콜 → 스펠 순서로 학습을 완료합니다.\n(2) 세 가지를 모두 100% 로 만든 뒤 테스트를 봅니다.\n(3) 자신의 탭(화면) 을 교과 선생님께 보여드리고 확인 도장을 받습니다.\n(4) 확인 후 태블릿을 곧바로 제출합니다.\n* 추후 \"골든벨 및 받아쓰기\" 행사에서 대회를 통해 상품을 제공합니다.","activity/2026-12-08/1/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-08/2/description":"(1) 학습지의 내용을 모두 또박또박 작성합니다.\n(학습지 구성: 사자성어, 속담, 어휘, 받아쓰기)\n(2) 35분 동안 학습지를 작성합니다.\n(3) 5분 동안 친구와 학습지를 교환하여 채점합니다.\n(속담, 사자성어 퀴즈, 어휘퍼즐 정답확인)\n(4) 속담, 사자성어 퀴즈, 어휘퍼즐 정답을 모두 맞춘 학생들은 선생님께 도장을 받습니다.\n(5) 정답은 답만 베끼는 것을 막기 위해 미리 공지하지 않고, 활동이 끝난 후 게시판에 공개합니다.\n※ 학습지는 L자 파일에 모아 보관하게 합니다.","activity/2026-12-09/1/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-10/1/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-10/3/description":"*1~5반, 6~10반으로 나누어 운영합니다.\n1) 1-5반(카훗 -> 받아쓰기)\n: 카훗으로 골든벨 -> 교과 선생님께서 받아쓰기 5문제를 2번씩 읽어주세요 -> 교환 채점 -> 받아쓰기 다 맞춘 학생은 도장 찍어주기\n2) 6-10반(받아쓰기 -> 카훗)\n: 교과 선생님께서 받아쓰기 5문제를 2번씩 읽어주세요  -> 교환 채점 -> 받아쓰기 다 맞춘 학생에게 도장 찍어주기\n-> 카훗 시작\n※카훗은 최대 인원수가 200명이여서 나누어 진행합니다.\n※카훗 골든벨 1-5등까지 상품 증정(총 10명 시상)\n※ 문항은 L자 파일에 모은 학습지에서 출제하고, 상품은 미리 준비해 주세요.","activity/2026-12-11/5/description":"(1) 학생이 교과 하나를 골라 그 교과 제목과 그림을 활용해 표지를 디자인합니다.\n(2) 제목, 그림, 색을 자유롭게 구성해 채색까지 마치게 합니다.\n※ 바로 다음 6교시에 전시·시상이 있으니 이번 시간 안에 완성하도록 안내합니다.","activity/2026-12-15/2/description":"(1) 4인 1조의 모둠을 구성합니다.\n(2) 졸업 또는 학급의 추억을 담은 시를 개별적으로 창작합니다.\n(3) 개별적으로 작성한 시를 조원들과 공유하고 하나의 시를 완성합니다.\n※ 3교시에 같은 도화지에 그림을 그리므로 그림 들어갈 자리를 남겨 두게 합니다.","activity/2026-12-15/3/description":"(1) 2교시에 쓴 시를 다시 읽고 분위기에 어울리는 그림을 구상합니다.\n(2) 전지에 그림을 그리고 채색해 시화를 완성합니다.\n(3) 완성작은 사물함에 붙이고 학급 친구들과 함께 감상합니다.\n(4) 교과 선생님께서 우수작품을 선정하여 상품을 지급합니다.","activity/2026-12-18/1/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-18/2/description":"-클래스카드로 학습합니다.\n-진행 순서\n(1) 세트별로 암기 → 리콜 → 스펠 순서로 학습을 완료합니다.\n(2) 세 가지를 모두 100% 로 만든 뒤 테스트를 봅니다.\n(3) 자신의 탭(화면) 을 교과 선생님께 보여드리고 확인 도장을 받습니다.\n(4) 확인 후 태블릿을 곧바로 제출합니다.\n* 추후 \"골든벨 및 받아쓰기\" 행사에서 대회를 통해 상품을 제공합니다.","activity/2026-12-21/1/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-21/2/description":"(1) 학습지의 내용을 모두 또박또박 작성합니다.\n(학습지 구성: 사자성어, 속담, 어휘, 받아쓰기)\n(2) 35분 동안 학습지를 작성합니다.\n(3) 5분 동안 친구와 학습지를 교환하여 채점합니다.\n(속담, 사자성어 퀴즈, 어휘퍼즐 정답확인)\n(4) 속담, 사자성어 퀴즈, 어휘퍼즐 정답을 모두 맞춘 학생들은 선생님께 도장을 받습니다.\n(5) 정답은 답만 베끼는 것을 막기 위해 미리 공지하지 않고, 활동이 끝난 후 게시판에 공개합니다.\n※ 학습지는 L자 파일에 모아 보관하게 합니다.","activity/2026-12-22/1/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-22/2/description":"-클래스카드로 학습합니다.\n-진행 순서\n(1) 세트별로 암기 → 리콜 → 스펠 순서로 학습을 완료합니다.\n(2) 세 가지를 모두 100% 로 만든 뒤 테스트를 봅니다.\n(3) 자신의 탭(화면) 을 교과 선생님께 보여드리고 확인 도장을 받습니다.\n(4) 확인 후 태블릿을 곧바로 제출합니다.\n* 추후 \"골든벨 및 받아쓰기\" 행사에서 대회를 통해 상품을 제공합니다.","activity/2026-12-23/1/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-23/4/description":"*1~5반, 6~10반으로 나누어 운영합니다.\n1) 1-5반(카훗 -> 받아쓰기)\n: 카훗으로 골든벨 -> 교과 선생님께서 받아쓰기 5문제를 2번씩 읽어주세요 -> 교환 채점 -> 받아쓰기 다 맞춘 학생은 도장 찍어주기\n2) 6-10반(받아쓰기 -> 카훗)\n: 교과 선생님께서 받아쓰기 5문제를 2번씩 읽어주세요  -> 교환 채점 -> 받아쓰기 다 맞춘 학생에게 도장 찍어주기\n-> 카훗 시작\n※카훗은 최대 인원수가 200명이여서 나누어 진행합니다.\n※카훗 골든벨 1-5등까지 상품 증정(총 10명 시상)\n※ 문항은 L자 파일에 모은 학습지에서 출제하고, 상품은 미리 준비해 주세요.","activity/2026-12-24/2/description":"(1) 과자집 박스를 나눠 줍니다.\n(2) 과자를 조립해 집을 세우고 각자 가져온 과자를 데코펜으로 붙이고 장식합니다.\n(3) 교과 선생님께서 각 조의 과자집 작품을 촬영하여 캔바에 업로드합니다.","activity/2026-12-28/2/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-28/3/description":"-클래스카드로 학습합니다.\n-진행 순서\n(1) 세트별로 암기 → 리콜 → 스펠 순서로 학습을 완료합니다.\n(2) 세 가지를 모두 100% 로 만든 뒤 테스트를 봅니다.\n(3) 자신의 탭(화면) 을 교과 선생님께 보여드리고 확인 도장을 받습니다.\n(4) 확인 후 태블릿을 곧바로 제출합니다.\n* 추후 \"골든벨 및 받아쓰기\" 행사에서 대회를 통해 상품을 제공합니다.","activity/2026-12-28/4/description":"(1) 엽서에 각자 본인 얼굴을 그립니다.\n(2) 전지에 번호 순서대로 붙입니다.","activity/2026-12-29/1/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-29/2/description":"(1) 학습지의 내용을 모두 또박또박 작성합니다.\n(학습지 구성: 사자성어, 속담, 어휘, 받아쓰기)\n(2) 35분 동안 학습지를 작성합니다.\n(3) 5분 동안 친구와 학습지를 교환하여 채점합니다.\n(속담, 사자성어 퀴즈, 어휘퍼즐 정답확인)\n(4) 속담, 사자성어 퀴즈, 어휘퍼즐 정답을 모두 맞춘 학생들은 선생님께 도장을 받습니다.\n(5) 정답은 답만 베끼는 것을 막기 위해 미리 공지하지 않고, 활동이 끝난 후 게시판에 공개합니다.\n※ 학습지는 L자 파일에 모아 보관하게 합니다.","activity/2026-12-29/3/description":"(1) 한 해 동안의 학급 추억과 우리 반의 특징을 함께 떠올립니다.\n(2) 이를 담아 학급송 가사를 스마트기기 없이 작성합니다.\n※ 4교시에 이 가사로 노래를 만드니 가사를 잘 보관하게 합니다.","activity/2026-12-29/4/description":"(1) 3교시에 쓴 가사를 SUNO 프로그램에 입력하여 노래를 완성합니다.\n(2) 완성한 학급송을 학급 친구들과 함께 감상합니다.","activity/2026-12-29/6/description":"지속가능발전 및 세계시민교육","activity/2026-12-30/1/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-30/2/description":"-클래스카드로 학습합니다.\n-진행 순서\n(1) 세트별로 암기 → 리콜 → 스펠 순서로 학습을 완료합니다.\n(2) 세 가지를 모두 100% 로 만든 뒤 테스트를 봅니다.\n(3) 자신의 탭(화면) 을 교과 선생님께 보여드리고 확인 도장을 받습니다.\n(4) 확인 후 태블릿을 곧바로 제출합니다.\n* 추후 \"골든벨 및 받아쓰기\" 행사에서 대회를 통해 상품을 제공합니다.","activity/2026-12-31/1/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-31/3/description":"*1~5반, 6~10반으로 나누어 운영합니다.\n1) 1-5반(카훗 -> 받아쓰기)\n: 카훗으로 골든벨 -> 교과 선생님께서 받아쓰기 5문제를 2번씩 읽어주세요 -> 교환 채점 -> 받아쓰기 다 맞춘 학생은 도장 찍어주기\n2) 6-10반(받아쓰기 -> 카훗)\n: 교과 선생님께서 받아쓰기 5문제를 2번씩 읽어주세요  -> 교환 채점 -> 받아쓰기 다 맞춘 학생에게 도장 찍어주기\n-> 카훗 시작\n※카훗은 최대 인원수가 200명이여서 나누어 진행합니다.\n※카훗 골든벨 1-5등까지 상품 증정(총 10명 시상)\n※ 문항은 L자 파일에 모은 학습지에서 출제하고, 상품은 미리 준비해 주세요.","activity/2026-12-31/4/description":"(1) 마크라메 팔찌 재료를 1인 2개씩 나눠 줍니다.(1세트에 3개 있습니다)\n(2) 매듭 방법 영상을 시청한 뒤 학생이 소원을 떠올리며 팔찌를 만듭니다.\n(3) 완성 후 팔찌에 담은 소원을 짝이나 학급과 나눕니다.","activity/2026-12-31/5/description":"(1) 제출된 댄스영상을 함께 시청합니다.\n(2) 심사위원(비공개 교사) 분들이 우수작품을 선정합니다.\n※ 심사표 양식과 심사 기준을 미리 준비해 주세요. 상품 배부는 1/5입니다.","activity/2027-01-04/3/description":"(1) 편지지와 편지봉투를 나눠 줍니다.\n(2) 한 해 동안 부모님께 감사했던 일과 전하고 싶은 마음을 편지에 쓰게 합니다.\n(3) 봉투에 넣어 선생님께 제출합니다.\n(4) 졸업식날 졸업장과 함께 나눠줍니다.","prize/0/n01a23524e2d0389aa656/row":"추가됨","prize/0/n01a236ca00cfaf63151b/row":"추가됨","prize/1/n01a2352b6ca3c23c5fb8/row":"추가됨","prize/1/n01a236f506bac5208385/row":"추가됨","prize/1/n01a236f52fb671fcc9e8/row":"추가됨"}});
+applySnapshot({"version":39,"state":{"memo":"- 교과 교사는 매 시간 교사 개인 도장으로 도장판에 1회 도장을 찍을 수 있다.\n\n- 미니 게임 '뚜껑 던지기'에서 뚜껑은 무엇으로? -> 물병 세우기 활동에서의 뚜껑을 재활용 한다.\n- 미니 게임 '탁구공 받기'에서 탁구공은 준비가 되었을까????\n-ai 모션 트레이닝에는 보상이 없나???\n\n\u003c3학년 학년말 프로그램 – 반복 프로그램 안내 사항>\n1. 도장판 및 파일 보관\n1) 도장판 -> 상품이 나가기 때문에 학생들이 제대로 활동 했는데 꼼꼼하게 확인 부탁드립니다!\n-학생 도장판이 있습니다.\n-독서일지 작성, 영어단어 공부, 국어어휘 공부, 골든벨/받아쓰기 목표를 이수한 학생은 교과 선생님께 도장을 받습니다.\n-도장은 교과 선생님의 성함을 확인할 수 있는 도장이어야 합니다.\n\n2) 파일 취합하기\n-학생 개인이 파일을 가지고 있지 않도록 합니다. \n-고등학교 설명자료를 넣는 각 반 보관함에 학생들이 작성한 학습지를 모은 파일을 보관합니다.\n-12월 7일 1교시에 L자 파일+독서일지+이름라벨지를 배부합니다. \n-학생들은 파일에 본인의 이름을 적은 라벨지를 붙이고 파일 안에는 독서일지, 국어공부, 받아쓰기 시험지 자료를 보관합니다.\n\n2. 독서활동\n-개인 도서를 읽는 활동입니다.\n-30분 독서 + 15분 일지 작성으로 운영합니다.\n-수업 종료 5분 전에 도장판과 독서일지를 선생님께 보여드리고 도장을 받습니다.\n\n3. 영어단어 공부\n-클래스카드로 학습합니다.\n-진행 순서\n1) 암기100-리콜100- 매칭4000(3분)-테스트80점 이상(60문제)\n2) 세 가지를 모두 100% 로 만든 뒤 테스트를 봅니다.\n3) 자신의 탭(화면) 을 교과 선생님께 보여드리고 확인 도장을 받습니다.\n4) 확인 후 태블릿을 곧바로 제출합니다.\n\n4. 국어어휘 공부(학습지 구성: 사자성어, 속담, 어휘, 받아쓰기)\n-학습지의 내용을 모두 또박또박 작성합니다. 글씨체가 엉망이면 다시 작성하라고 해주세요.\n-35분 동안 학습지를 작성합니다.\n-교과 선생님께서 답을 불러주시면 됩니다. 10분 동안 친구와 학습지를 교환하여 채점합니다.(사자성어, 속담, 어휘 정답확인)\n-5분 동안 속담, 사자성어 퀴즈, 어휘 퀴즈 정답을 모두 맞춘 학생은 선생님께 확인 받고 도장을 받습니다.\n-정답은 답만 베끼는 것을 막기 위해 미리 공지하지 않고, 활동이 끝난 후 게시판에 공개합니다.\n\n5. 총정리 복습\n-학습자료를 모아둔 파일을 가져가서 지금까지 학습한 내용을 복습하는 시간입니다. \n-골든벨을 앞두고 이전에 학습했던 내용을 복습합니다.\n\n6. 골든벨 및 받아쓰기\n-1~5반, 6~10반으로 나누어 운영합니다.\n1) 1-5반 \n: 카훗 시작(1-5등 시상) -> 카훗을 마친 뒤 태블릿을 모두 제출 -> 받아쓰기 시험지 배부 \n-> 교과 선생님께서 받아쓰기 5문제를 2번씩 읽어주세요 -> 교환 채점 -> 받아쓰기 다 맞춘 학생은 도장을 받습니다.\n2) 6-10반\n: 받아쓰기 시험지 배부 -> 교과 선생님께서 받아쓰기 5문제를 2번씩 읽어주세요  -> 교환 채점 \n-> 받아쓰기 다 맞춘 학생은 도장 받기 -> 카훗 시작(1-5등 시상) -> 카훗을 마친 뒤 태블릿을 모두 제출\n\n-------------------------------------------------------------------------------------\n\n부장님, 금요일에 학기말프로그램 안내하실 때 일정표와 함께 들어가야 하는 내용이 있습니다.\n1. 독서활동/영어공부/국어공부/골든벨 활동할 때 들어오시는 선생님들 교과 선생님 이름을 확인할 수 있는 도장 챙겨서 오셔야합니다.\n2. 월요일 아침에 담임 선생님들께서 조회시간에 L자 파일 배부, 이름표 라벨링 스티커, 도장판 배부작업을 진행해주세요.\n*L자 파일 보관은 고등학교 홍보자료 넣어두던 보관함에 합니다.\n*독서일지는 학습지가 아닌 노트가 배부됩니다. 파일에는 국어공부자료와 받아쓰기 시험지를 보관합니다.\n*라벨링 스티커는 학생 번호와 이름(예 1.유소연)을 적어서 위쪽에 붙여주세요.\n*도장판은 파일 안쪽에 넣어서 보관하도록 해주세요.","prize/0/0/1":"골든벨(각 반 1등)","prize/0/0/2":"학급 당 1명 * 3회","prize/0/0/3":"메달 초콜릿 1개\n치킨팝 1개","prize/0/0/4":"1명 * 10반 * 3회 = 30개\n1명 * 10반 * 3회 = 30개\n","prize/0/1/1":"미니올림픽(개인)\n-> 2개 종목","prize/0/1/2":"물병 세우기 학급당 1명\n뚜껑 던지기 학급당 1명","prize/0/1/3":"메달 초콜릿 20개\n치킨팝 20개","prize/0/1/4":"1명 *10반 *2경기 = 20개\n1명 *10반 *2경기 = 20개\n","prize/0/2/2":"학급 당 1명 * 1회","prize/0/2/4":"1명 * 10반 = 10개","prize/0/3/2":"1등\n1~10등","prize/0/3/3":"(1등) 치킨팝 1개\n(2~10등) 멘토스(aneka rosa) 각 1개\n**멘토스 프루티 200개 여유 있음\n**몽셸 72개 여유 있음","prize/0/3/4":"1명 * 10반 = 10개\n9명 * 10반 = 90개\n","prize/0/4/2":"학급 당 8명(2조)","prize/0/4/3":"스키틀즈 오리지널 8개","prize/0/4/4":"8개 * 10반 = 80개","prize/0/5/1":"도장판 누적","prize/0/5/2":"12개 완성\n24개 완성\n30개 완성","prize/0/5/3":"하리보 메가파티 336개\n트윅스 미니스 초코바 300개\n츄파춥스 사우어 벨트 젤리 264개\n","prize/0/5/4":"\n","prize/0/6/1":"골든벨 (각 반 2~ 10등)","prize/0/6/2":"학급당 10명 *  3회","prize/0/6/3":"재고 없음\n","prize/0/6/4":"재고 없음","prize/0/9/4":"총 3개반","prize/1/0/1":"16g ","prize/1/0/2":"60","prize/1/0/3":"골든벨","prize/1/1/1":"\n","prize/1/1/2":"70","prize/1/3/0":"멘토스 aneka rasa","prize/1/3/1":"\n","prize/1/3/2":"300","prize/1/4/1":"\n","prize/1/4/2":"300","prize/1/5/1":"\n","prize/1/5/2":"300","prize/1/6/1":"\n","prize/1/6/2":"336","prize/1/7/1":"\n","prize/1/7/2":"264","prize/1/8/1":"\n","prize/1/8/2":"32","prize/0/10/3":"크라운 마이쮸 ???개","prize/0/10/4":"\n","prize/0/11/1":"졸업영상","prize/0/11/2":"전체 학생 (대상 범위 확인)","prize/0/11/3":"크라운 새콤달콤 120개\n마이쮸(새콤달콤)","prize/0/11/4":"\n","prize/1/11/1":"\n","prize/1/12/1":"\n","prize/1/12/2":"120","prize/1/12/3":"졸업영상 시상 (전체)","prize/1/16/1":"\n","prize/1/16/2":"200","prize/0/7/row":"삭제됨","prize/0/8/row":"삭제됨","prize/0/order":"2,0,6,3,n01a236ca00cfaf63151b,1,n01a23524e2d0389aa656,4,5,9,11,10","prize/1/2/row":"삭제됨","prize/1/order":"0,n01a2352b6ca3c23c5fb8,1,3,4,5,6,7,8,9,10,11,12,16","prize/1/13/row":"삭제됨","prize/1/14/row":"삭제됨","prize/1/15/row":"삭제됨","activity/2026-12-07/1/school":"독서일지, 도장판","activity/2026-12-07/2/school":"L자 파일 최초 배부, 학습지","activity/2026-12-08/2/school":"","activity/2026-12-18/2/school":"","activity/2026-12-21/2/school":"","activity/2026-12-28/3/school":"","activity/2026-12-29/2/school":"","activity/2026-12-30/2/school":"","activity/2026-12-07/2/personal":"","activity/2026-12-07/3/personal":"","activity/2026-12-07/6/personal":"","activity/2026-12-08/2/personal":"L자 파일, 필기구","activity/2026-12-10/3/personal":"필기구, 태블릿","activity/2026-12-18/2/personal":"태블릿","activity/2026-12-21/2/personal":"L자 파일, 필기구","activity/2026-12-23/4/personal":"필기구, 태블릿","activity/2026-12-28/3/personal":"태블릿","activity/2026-12-29/2/personal":"L자 파일, 필기구","activity/2026-12-30/2/personal":"태블릿","activity/2026-12-31/3/personal":"필기구, 태블릿","activity/2026-12-31/5/personal":"","prize/0/n01a23524e2d0389aa656/0":"경쟁 시상","prize/0/n01a23524e2d0389aa656/1":"미니올림픽(단체)\n-> 4개 종목","prize/0/n01a23524e2d0389aa656/2":"참참참 : 학급당 5명\n탁구공 받기 : 학급당 5명\n공굴리기 : 학급당 16명(2팀 중 1팀)\n가위바위보 : 학급당 5명","prize/0/n01a23524e2d0389aa656/3":"멘토스(aneka rosa) 5개 * 10학급\n멘토스 프루티 5개 * 10학급\n멘토스(aneka rosa) 16개 * 10학급\n멘토스 프루티 5개 * 10학급\n","prize/0/n01a23524e2d0389aa656/4":"5개 * 10학급 = 50개\n5개 * 10학급 = 50개\n16개 * 10학급 = 160개\n5개 * 10학급 = 50개\n","prize/0/n01a236ca00cfaf63151b/0":"경쟁 시상","prize/0/n01a236ca00cfaf63151b/1":"교과서 표지 꾸미기","prize/0/n01a236ca00cfaf63151b/2":"1등\n1~10등","prize/0/n01a236ca00cfaf63151b/3":"(1등) 치킨팝 1개\n(1~10등) 이클립스 각 1개(5등까지만)\n","prize/0/n01a236ca00cfaf63151b/4":"1명 * 10반 = 10개\n5명 * 10반 = 50개\n","prize/1/n01a2352b6ca3c23c5fb8/3":"모의고사","prize/1/n01a236f506bac5208385/0":"계란판","prize/1/n01a236f506bac5208385/2":"140","prize/1/n01a236f52fb671fcc9e8/0":"생수 공병","prize/1/n01a236f52fb671fcc9e8/2":"150","activity/2026-12-07/1/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-07/2/description":"-클래스카드로 학습합니다.\n-진행 순서\n(1) 세트별로 암기 → 리콜 → 스펠 순서로 학습을 완료합니다.\n(2) 세 가지를 모두 100% 로 만든 뒤 테스트를 봅니다.\n(3) 자신의 탭(화면) 을 교과 선생님께 보여드리고 확인 도장을 받습니다.\n(4) 확인 후 태블릿을 곧바로 제출합니다.\n* 추후 \"골든벨 및 받아쓰기\" 행사에서 대회를 통해 상품을 제공합니다.","activity/2026-12-08/1/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-08/2/description":"(1) 학습지의 내용을 모두 또박또박 작성합니다.\n(학습지 구성: 사자성어, 속담, 어휘, 받아쓰기)\n(2) 35분 동안 학습지를 작성합니다.\n(3) 5분 동안 친구와 학습지를 교환하여 채점합니다.\n(속담, 사자성어 퀴즈, 어휘퍼즐 정답확인)\n(4) 속담, 사자성어 퀴즈, 어휘퍼즐 정답을 모두 맞춘 학생들은 선생님께 도장을 받습니다.\n(5) 정답은 답만 베끼는 것을 막기 위해 미리 공지하지 않고, 활동이 끝난 후 게시판에 공개합니다.\n※ 학습지는 L자 파일에 모아 보관하게 합니다.","activity/2026-12-09/1/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-10/1/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-10/3/description":"*1~5반, 6~10반으로 나누어 운영합니다.\n1) 1-5반(카훗 -> 받아쓰기)\n: 카훗으로 골든벨 -> 교과 선생님께서 받아쓰기 5문제를 2번씩 읽어주세요 -> 교환 채점 -> 받아쓰기 다 맞춘 학생은 도장 찍어주기\n2) 6-10반(받아쓰기 -> 카훗)\n: 교과 선생님께서 받아쓰기 5문제를 2번씩 읽어주세요  -> 교환 채점 -> 받아쓰기 다 맞춘 학생에게 도장 찍어주기\n-> 카훗 시작\n※카훗은 최대 인원수가 200명이여서 나누어 진행합니다.\n※카훗 골든벨 1-5등까지 상품 증정(총 10명 시상)\n※ 문항은 L자 파일에 모은 학습지에서 출제하고, 상품은 미리 준비해 주세요.","activity/2026-12-11/5/description":"(1) 학생이 교과 하나를 골라 그 교과 제목과 그림을 활용해 표지를 디자인합니다.\n(2) 제목, 그림, 색을 자유롭게 구성해 채색까지 마치게 합니다.\n※ 바로 다음 6교시에 전시·시상이 있으니 이번 시간 안에 완성하도록 안내합니다.","activity/2026-12-15/2/description":"(1) 4인 1조의 모둠을 구성합니다.\n(2) 졸업 또는 학급의 추억을 담은 시를 개별적으로 창작합니다.\n(3) 개별적으로 작성한 시를 조원들과 공유하고 하나의 시를 완성합니다.\n※ 3교시에 같은 도화지에 그림을 그리므로 그림 들어갈 자리를 남겨 두게 합니다.","activity/2026-12-15/3/description":"(1) 2교시에 쓴 시를 다시 읽고 분위기에 어울리는 그림을 구상합니다.\n(2) 전지에 그림을 그리고 채색해 시화를 완성합니다.\n(3) 완성작은 사물함에 붙이고 학급 친구들과 함께 감상합니다.\n(4) 교과 선생님께서 우수작품을 선정하여 상품을 지급합니다.","activity/2026-12-18/1/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-18/2/description":"-클래스카드로 학습합니다.\n-진행 순서\n(1) 세트별로 암기 → 리콜 → 스펠 순서로 학습을 완료합니다.\n(2) 세 가지를 모두 100% 로 만든 뒤 테스트를 봅니다.\n(3) 자신의 탭(화면) 을 교과 선생님께 보여드리고 확인 도장을 받습니다.\n(4) 확인 후 태블릿을 곧바로 제출합니다.\n* 추후 \"골든벨 및 받아쓰기\" 행사에서 대회를 통해 상품을 제공합니다.","activity/2026-12-21/1/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-21/2/description":"(1) 학습지의 내용을 모두 또박또박 작성합니다.\n(학습지 구성: 사자성어, 속담, 어휘, 받아쓰기)\n(2) 35분 동안 학습지를 작성합니다.\n(3) 5분 동안 친구와 학습지를 교환하여 채점합니다.\n(속담, 사자성어 퀴즈, 어휘퍼즐 정답확인)\n(4) 속담, 사자성어 퀴즈, 어휘퍼즐 정답을 모두 맞춘 학생들은 선생님께 도장을 받습니다.\n(5) 정답은 답만 베끼는 것을 막기 위해 미리 공지하지 않고, 활동이 끝난 후 게시판에 공개합니다.\n※ 학습지는 L자 파일에 모아 보관하게 합니다.","activity/2026-12-22/1/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-22/2/description":"-클래스카드로 학습합니다.\n-진행 순서\n(1) 세트별로 암기 → 리콜 → 스펠 순서로 학습을 완료합니다.\n(2) 세 가지를 모두 100% 로 만든 뒤 테스트를 봅니다.\n(3) 자신의 탭(화면) 을 교과 선생님께 보여드리고 확인 도장을 받습니다.\n(4) 확인 후 태블릿을 곧바로 제출합니다.\n* 추후 \"골든벨 및 받아쓰기\" 행사에서 대회를 통해 상품을 제공합니다.","activity/2026-12-23/1/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-23/4/description":"*1~5반, 6~10반으로 나누어 운영합니다.\n1) 1-5반(카훗 -> 받아쓰기)\n: 카훗으로 골든벨 -> 교과 선생님께서 받아쓰기 5문제를 2번씩 읽어주세요 -> 교환 채점 -> 받아쓰기 다 맞춘 학생은 도장 찍어주기\n2) 6-10반(받아쓰기 -> 카훗)\n: 교과 선생님께서 받아쓰기 5문제를 2번씩 읽어주세요  -> 교환 채점 -> 받아쓰기 다 맞춘 학생에게 도장 찍어주기\n-> 카훗 시작\n※카훗은 최대 인원수가 200명이여서 나누어 진행합니다.\n※카훗 골든벨 1-5등까지 상품 증정(총 10명 시상)\n※ 문항은 L자 파일에 모은 학습지에서 출제하고, 상품은 미리 준비해 주세요.","activity/2026-12-24/2/description":"(1) 과자집 박스를 나눠 줍니다.\n(2) 과자를 조립해 집을 세우고 각자 가져온 과자를 데코펜으로 붙이고 장식합니다.\n(3) 교과 선생님께서 각 조의 과자집 작품을 촬영하여 캔바에 업로드합니다.","activity/2026-12-28/2/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-28/3/description":"-클래스카드로 학습합니다.\n-진행 순서\n(1) 세트별로 암기 → 리콜 → 스펠 순서로 학습을 완료합니다.\n(2) 세 가지를 모두 100% 로 만든 뒤 테스트를 봅니다.\n(3) 자신의 탭(화면) 을 교과 선생님께 보여드리고 확인 도장을 받습니다.\n(4) 확인 후 태블릿을 곧바로 제출합니다.\n* 추후 \"골든벨 및 받아쓰기\" 행사에서 대회를 통해 상품을 제공합니다.","activity/2026-12-28/4/description":"(1) 엽서에 각자 본인 얼굴을 그립니다.\n(2) 전지에 번호 순서대로 붙입니다.","activity/2026-12-29/1/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-29/2/description":"(1) 학습지의 내용을 모두 또박또박 작성합니다.\n(학습지 구성: 사자성어, 속담, 어휘, 받아쓰기)\n(2) 35분 동안 학습지를 작성합니다.\n(3) 5분 동안 친구와 학습지를 교환하여 채점합니다.\n(속담, 사자성어 퀴즈, 어휘퍼즐 정답확인)\n(4) 속담, 사자성어 퀴즈, 어휘퍼즐 정답을 모두 맞춘 학생들은 선생님께 도장을 받습니다.\n(5) 정답은 답만 베끼는 것을 막기 위해 미리 공지하지 않고, 활동이 끝난 후 게시판에 공개합니다.\n※ 학습지는 L자 파일에 모아 보관하게 합니다.","activity/2026-12-29/3/description":"(1) 한 해 동안의 학급 추억과 우리 반의 특징을 함께 떠올립니다.\n(2) 이를 담아 학급송 가사를 스마트기기 없이 작성합니다.\n※ 4교시에 이 가사로 노래를 만드니 가사를 잘 보관하게 합니다.","activity/2026-12-29/4/description":"(1) 3교시에 쓴 가사를 SUNO 프로그램에 입력하여 노래를 완성합니다.\n(2) 완성한 학급송을 학급 친구들과 함께 감상합니다.","activity/2026-12-29/6/description":"지속가능발전 및 세계시민교육","activity/2026-12-30/1/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-30/2/description":"-클래스카드로 학습합니다.\n-진행 순서\n(1) 세트별로 암기 → 리콜 → 스펠 순서로 학습을 완료합니다.\n(2) 세 가지를 모두 100% 로 만든 뒤 테스트를 봅니다.\n(3) 자신의 탭(화면) 을 교과 선생님께 보여드리고 확인 도장을 받습니다.\n(4) 확인 후 태블릿을 곧바로 제출합니다.\n* 추후 \"골든벨 및 받아쓰기\" 행사에서 대회를 통해 상품을 제공합니다.","activity/2026-12-31/1/description":"(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.\n(2) 마지막 10분 동안 기억에 남는 구절과 고른 이유를 독서일지에 쓰게 합니다.\n(3) 교과 선생님께 독서일지를 보여드리고 확인 도장을 받습니다.\n※ 책은 사전에 도서관에서 빌려올 수 있도록 해주세요.","activity/2026-12-31/3/description":"*1~5반, 6~10반으로 나누어 운영합니다.\n1) 1-5반(카훗 -> 받아쓰기)\n: 카훗으로 골든벨 -> 교과 선생님께서 받아쓰기 5문제를 2번씩 읽어주세요 -> 교환 채점 -> 받아쓰기 다 맞춘 학생은 도장 찍어주기\n2) 6-10반(받아쓰기 -> 카훗)\n: 교과 선생님께서 받아쓰기 5문제를 2번씩 읽어주세요  -> 교환 채점 -> 받아쓰기 다 맞춘 학생에게 도장 찍어주기\n-> 카훗 시작\n※카훗은 최대 인원수가 200명이여서 나누어 진행합니다.\n※카훗 골든벨 1-5등까지 상품 증정(총 10명 시상)\n※ 문항은 L자 파일에 모은 학습지에서 출제하고, 상품은 미리 준비해 주세요.","activity/2026-12-31/4/description":"(1) 마크라메 팔찌 재료를 1인 2개씩 나눠 줍니다.(1세트에 3개 있습니다)\n(2) 매듭 방법 영상을 시청한 뒤 학생이 소원을 떠올리며 팔찌를 만듭니다.\n(3) 완성 후 팔찌에 담은 소원을 짝이나 학급과 나눕니다.","activity/2026-12-31/5/description":"(1) 제출된 댄스영상을 함께 시청합니다.\n(2) 심사위원(비공개 교사) 분들이 우수작품을 선정합니다.\n※ 심사표 양식과 심사 기준을 미리 준비해 주세요. 상품 배부는 1/5입니다.","activity/2027-01-04/3/description":"(1) 편지지와 편지봉투를 나눠 줍니다.\n(2) 한 해 동안 부모님께 감사했던 일과 전하고 싶은 마음을 편지에 쓰게 합니다.\n(3) 봉투에 넣어 선생님께 제출합니다.\n(4) 졸업식날 졸업장과 함께 나눠줍니다.","prize/0/n01a23524e2d0389aa656/row":"추가됨","prize/0/n01a236ca00cfaf63151b/row":"추가됨","prize/1/n01a2352b6ca3c23c5fb8/row":"추가됨","prize/1/n01a236f506bac5208385/row":"추가됨","prize/1/n01a236f52fb671fcc9e8/row":"추가됨","prize/0/10/row":"삭제됨","activity/2026-12-31/2/description":"교실에서 영상을 시청합니다.","activity/2026-12-31/6/description":"교실에서 영상을 시청합니다."}});
 checkTime();
 </script>
 </body>
