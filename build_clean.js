@@ -431,7 +431,7 @@ tbody td:last-child {
 #dailyNotices .row-title { color: #1e40af; }
 /* Activity and message rows */
 .overview-editor { display: grid; gap: 4px; padding: 6px 8px; }
-.overview-editor textarea { width: 100%; padding: 6px; font: inherit; color: inherit; border: 1px solid var(--border-subtle); resize: vertical; }
+.overview-editor textarea { field-sizing: content; min-height: 3em; width: 100%; padding: 6px; font: inherit; color: inherit; border: 1px solid var(--border-subtle); resize: vertical; }
 .notice-body { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .message-periods { list-style: none; margin: 0; padding: 0; }
 @media (min-width: 769px) {
