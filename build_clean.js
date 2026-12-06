@@ -1783,7 +1783,7 @@ el('nameForm').onsubmit=async event=>{
    return;
   }
   el('fileStatus').textContent=error.message==='year_end_version_conflict'
-   ?'다른 저장본이 있습니다. 수정한 내용을 복사해 두세요. 최신 DB 저장본을 사이트 파일에 반영한 뒤 다시 저장할 수 있습니다.'
+   ?'다른 저장본이 있습니다. 수정한 내용을 복사해 두세요. 새로고침해 최신 저장본을 연 뒤 다시 저장해 주세요.'
    :'DB 저장을 확인하지 못했습니다. 편집 내용은 이 화면에 남아 있습니다.';
  }finally{
   saving=false;
@@ -2029,10 +2029,23 @@ async function checkTime(){
  }finally{
   clearTimeout(timeout);
  }
- initialize(networkDate??new Date());
+ return networkDate??new Date();
 }
-applySnapshot(${JSON.stringify(snapshot).replace(/</g,'\\u003c')});
-checkTime();
+async function openSchedule(embedded){
+ const shell=document.querySelector('.page-shell');
+ shell.inert=true;
+ el('fileStatus').textContent='최신 저장본을 확인하고 있습니다.';
+ try{
+  const [date,latest]=await Promise.all([checkTime(),dbRpc('read',{}).catch(()=>null)]);
+  const available=latest && Number.isInteger(latest.version) && latest.state;
+  applySnapshot(available && latest.version>=embedded.version?latest:embedded);
+  initialize(date);
+  el('fileStatus').textContent=available?'':'DB에 연결할 수 없어 사이트에 포함된 저장본을 표시합니다.';
+ }finally{
+  shell.inert=false;
+ }
+}
+openSchedule(${JSON.stringify(snapshot).replace(/</g,'\\u003c')});
 </script>
 </body>
 </html>
