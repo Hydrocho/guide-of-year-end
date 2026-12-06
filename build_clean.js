@@ -952,12 +952,13 @@ textarea[data-field]:focus-visible {
               <line x1="3" y1="18" x2="3.01" y2="18"></line>
             </svg>
           </div>
-          <h2>일자별 안내 메시지</h2>
+          <h2 id="dailyNoticeTitle">일자별 안내 메시지</h2>
           <button type="button" id="copyNotices" class="action" disabled>전체 복사</button>
           <button type="button" class="action" id="downloadNotices" disabled>서식 파일 받기 (RTF)</button>
           <span id="copyNoticeStatus" role="status"></span>
         </div>
       </div>
+      <p id="noticeSite"><span>주간 시간표와 교시별 활동 안내는 아래 사이트에서 확인하실 수 있습니다.</span><br><a href="https://hydrocho.github.io/guide-of-year-end/">https://hydrocho.github.io/guide-of-year-end/</a></p>
       <div class="overview-editor detail-rows">
         <strong class="row-title">오늘의 종합 안내</strong>
         <div id="noticeOverview" class="notice-body" hidden></div>
@@ -1390,12 +1391,18 @@ function rtfText(value){
  });
 }
 function noticeClipboardContent(){
- const heading=el('range').textContent+' · 일자별 안내 메시지';
+ const heading=el('dailyNoticeTitle').textContent;
+ const site=el('noticeSite');
+ const guide=site.querySelector('span').textContent;
+ const url=site.querySelector('a').href;
  const plain=[heading];
  const rich=['<p><b style="font-weight:700;color:#0f172a;font-size:18px">'+escapeText(heading)+'</b></p>'];
  const rtf=['{\\\\rtf1\\\\ansi\\\\uc1{\\\\fonttbl{\\\\f0\\\\fnil\\\\fcharset129 Malgun Gothic;}}'
   +'{\\\\colortbl;\\\\red15\\\\green23\\\\blue42;\\\\red15\\\\green118\\\\blue110;\\\\red30\\\\green64\\\\blue175;}'
   +'\\\\f0\\\\fs20{\\\\b\\\\cf1\\\\fs24 '+rtfText(heading)+'}'];
+ plain.push(guide+'\\n'+url);
+ rich.push('<p>'+site.innerHTML+'</p>');
+ rtf.push('\\\\par\\\\par '+rtfText(guide)+'\\\\line {\\\\field{\\\\*\\\\fldinst HYPERLINK "'+url+'"}{\\\\fldrslt{\\\\ul\\\\cf3 '+rtfText(url)+'}}}');
  const overview=el('noticeOverview').textContent;
  if(overview.trim()){
   plain.push(overview);
@@ -1991,6 +1998,7 @@ function render(){
  el('dayOverview').disabled=!dailyEntries[day].length;
  el('dayOverview').value=currentValue(overviewKey(iso))||'';
  el('range').textContent=iso.slice(0,4)+'년 '+Number(iso.slice(5,7))+'월 '+Number(iso.slice(8))+'일 ('+dow[day]+')';
+ el('dailyNoticeTitle').textContent=el('range').textContent+' · 일자별 안내 메시지';
  renderCalendar();
  renderTimetable();
  renderDailyNotices();
