@@ -1351,11 +1351,18 @@ el('dayOverview').oninput=event=>{
  touched=true;
  changeField(overviewKey(dateAt(week,day)),event.target.value);
 };
+function noticeBodyHtml(text){
+ let html=escapeText(text);
+ for(const url of ["https://kimju.kr/vs/", "https://hydrocho.github.io/guide-of-year-end/ai-games-guide.pdf"]){
+  html=html.replaceAll(url,'<a href="'+url+'">'+url+'</a>');
+ }
+ return html;
+}
 function renderDailyNotices(){
  const rows=[];
  function addRow(period,title,text,start){
   const body=(title?'<strong class="row-title">'+escapeText(title)+'</strong>':'')
-   +(text?'<div>'+escapeText(text)+'</div>':'');
+   +(text?'<div>'+noticeBodyHtml(text)+'</div>':'');
   rows.push('<li class="row'+(start && start===active?' selected':'')+'" tabindex="-1" data-start="'+start+'"><div class="period"><span class="period-pill">'+escapeText(period)+'</span></div><div class="notice-body">'+body+'</div></li>');
  }
  const date=dateAt(week,day);
@@ -1409,7 +1416,7 @@ function noticeClipboardContent(){
   const body=row.querySelector('.notice-body > div')?.textContent||'';
   plain.push(label+'\\n'+body);
   rich.push('<p><b style="font-weight:700;color:#1e40af">'+escapeText(label)+'</b><br>'
-   +escapeText(body).replace(/^ +/gm,spaces=>'&nbsp;'.repeat(spaces.length)).replace(/\\r\\n?|\\n/g,'<br>')+'</p>');
+   +noticeBodyHtml(body).replace(/^ +/gm,spaces=>'&nbsp;'.repeat(spaces.length)).replace(/\\r\\n?|\\n/g,'<br>')+'</p>');
   rtf.push('\\\\par\\\\par {\\\\b\\\\cf3 '+rtfText(label)+'}\\\\line '+rtfText(body));
  }
  return {'text/plain':plain.join('\\n\\n'),'text/html':rich.join(''),'text/rtf':rtf.join('')+'}'};
