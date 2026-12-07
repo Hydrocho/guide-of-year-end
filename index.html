@@ -2411,6 +2411,8 @@ function activityDownload(title){
  let file,label,filename;
  if(title.startsWith('AI 게임 대결 (')){
   file='ai-games-guide.pdf';label='통합 설명서 PDF 다운로드';filename='AI 게임 대결 통합 설명서.pdf';
+ }else if(title==='영어단어 공부'){
+  file='english-vocabulary-guide.pdf';label='교사용 안내 PDF 다운로드';filename='영어단어 공부 교사용 수업 안내.pdf';
  }else if(title==='댄스영상 제작 회의'||title==='졸업영상 제작 회의'){
   file=title==='댄스영상 제작 회의'?'dance-meeting.pdf':'graduation-meeting.pdf';
   label='회의 기록지 PDF 다운로드';filename=title+' 기록지.pdf';
