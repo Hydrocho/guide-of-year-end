@@ -442,8 +442,6 @@ tbody td:last-child {
 #previewStatus { font-size:.85rem; color:var(--text-sub); }
 #copyNoticeStatus:not(:empty) { margin-bottom:10px; }
 #copyNoticeStatus { font-size: .85rem; color: var(--text-sub); }
-#dailyNotices .activity-links { display:flex; flex-wrap:wrap; gap:6px 16px; margin-top:8px; }
-.activity-links a { color:#1e40af; text-underline-offset:3px; }
 #activityDialog { width:1040px; max-width:94vw; max-height:85vh; padding:0; border:0; border-radius:14px; color:#0f172a; }
 #activityDialog::backdrop { background:rgb(15 23 42 / 52%); }
 .activity-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 22px; background:#eff6ff; border-bottom:1px solid #bfdbfe; }
@@ -1413,14 +1411,10 @@ function noticeBodyHtml(text){
 }
 function renderDailyNotices(){
  const rows=[];
- function addRow(period,title,text,start,span){
-  const links=Array.from({length:span},(_,i)=>{
-   const periodNumber=start+i;
-   return '<a href="#date='+date+'&amp;period='+periodNumber+'">'+activityLabel(date,periodNumber)+'</a>';
-  }).join('');
+ function addRow(period,title,text,start){
   const body=(title?'<strong class="row-title">'+escapeText(title)+'</strong>':'')
    +(text?'<div>'+noticeBodyHtml(text)+'</div>':'');
-  rows.push('<li class="row'+(start && start===active?' selected':'')+'" tabindex="-1" data-start="'+start+'"><div class="period"><span class="period-pill">'+escapeText(period)+'</span></div><div class="notice-body">'+body+'<nav class="activity-links" aria-label="교시별 활동 안내">'+links+'</nav></div></li>');
+  rows.push('<li class="row'+(start && start===active?' selected':'')+'" tabindex="-1" data-start="'+start+'"><div class="period"><span class="period-pill">'+escapeText(period)+'</span></div><div class="notice-body">'+body+'</div></li>');
  }
  const date=dateAt(week,day);
  const overview=currentValue(overviewKey(date))||'';
@@ -1434,7 +1428,7 @@ function renderDailyNotices(){
    if(activity[field]?.trim())lines.push('  ['+fieldLabels[field]+'] · '+activity[field].trim());
   }
   if(activity.description?.trim())lines.push(activity.description.replace(/^(?=\\S|[^\\S\\r\\n]+\\S)/gm,'    '));
-  addRow(item.period,item.title,lines.join('\\n')||'(준비중)',item.start,item.span);
+  addRow(item.period,item.title,lines.join('\\n')||'(준비중)',item.start);
  }
  el('dailyNotices').innerHTML=rows.join('');
  el('noticeOverview').parentElement.hidden=!overview.trim();
@@ -1471,15 +1465,10 @@ function noticeClipboardContent(){
   const title=row.querySelector('.row-title')?.textContent||'';
   const label='['+period+']'+(title?' '+title:'');
   const body=row.querySelector('.notice-body > div')?.textContent||'';
-  const links=Array.from(row.querySelectorAll('.activity-links a'),a=>({
-   text:a.textContent,href:new URL(a.hash,url).href
-  }));
-  plain.push([label,body,...links.map(link=>link.text+' '+link.href)].join('\\n'));
+  plain.push([label,body].join('\\n'));
   rich.push('<p><b style="font-weight:700;color:#1e40af">'+escapeText(label)+'</b><br>'
    +noticeBodyHtml(body).replace(/^ +/gm,spaces=>'&nbsp;'.repeat(spaces.length)).replace(/\\r\\n?|\\n/g,'<br>')+'</p>');
   rtf.push('\\\\par\\\\par {\\\\b\\\\cf3 '+rtfText(label)+'}\\\\line '+rtfText(body));
-  rich.push('<p>'+links.map(link=>'<a href="'+escapeText(link.href)+'">'+link.text+'</a>').join(' · ')+'</p>');
-  for(const link of links)rtf.push('\\\\line {\\\\field{\\\\*\\\\fldinst HYPERLINK "'+link.href+'"}{\\\\fldrslt{\\\\ul\\\\cf3 '+rtfText(link.text)+'}}}');
  }
  return {'text/plain':plain.join('\\n\\n'),'text/html':rich.join(''),'text/rtf':rtf.join('')+'}'};
 }
