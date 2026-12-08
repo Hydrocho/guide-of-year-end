@@ -1353,7 +1353,7 @@ el('dayOverview').oninput=event=>{
  changeField(overviewKey(dateAt(week,day)),event.target.value);
 };
 function activityDownload(title){
- let file,label,filename;
+ let file,label,filename,posterLink='';
  if(title.startsWith('AI 게임 대결 (')){
   file='ai-games-guide.pdf';label='통합 설명서 PDF 다운로드';filename='AI 게임 대결 통합 설명서.pdf';
  }else if(title==='영어단어 공부'){
@@ -1361,8 +1361,9 @@ function activityDownload(title){
  }else if(title==='댄스영상 제작 회의'||title==='졸업영상 제작 회의'){
   file=title==='댄스영상 제작 회의'?'dance-meeting.pdf':'graduation-meeting.pdf';
   label='회의 기록지 PDF 다운로드';filename=title+' 기록지.pdf';
+  posterLink=' <a class="guide-download" href="./graduation-film-festival.jpg" download="졸업 영상제.jpg">졸업 영상제 규정 JPG 다운로드</a>';
  }else return '';
- return '<a class="guide-download" href="./'+file+'" download="'+filename+'">'+label+'</a>';
+ return '<a class="guide-download" href="./'+file+'" download="'+filename+'">'+label+'</a>'+posterLink;
 }
 function noticeBodyHtml(text){
  let html=escapeText(text);
