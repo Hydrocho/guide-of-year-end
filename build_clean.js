@@ -851,6 +851,7 @@ textarea[data-field]:focus-visible {
         <div class="save-controls">
           <span id="changeStatus" role="status" aria-atomic="true"></span>
           <button class="action" id="dbHistory" aria-haspopup="dialog">DB 수정 확인</button>
+          <button class="action" id="discardDraft" hidden>임시 수정 취소</button>
           <button class="action" id="dbSave" disabled>DB 저장</button>
         </div>
   </div>
@@ -1318,14 +1319,37 @@ const historyLabels=new Map([['memo','메모']]);
 el('memoText').oninput=event=>changeField('memo',event.target.value);
 const pending=new Map();
 const prizeTables=[];
-let dbVersion=0, saving=false;
+let dbVersion=0, saving=false, displayedSnapshot;
+const cacheKey='year-end-2026.snapshot',draftKey='year-end-2026.draft';
+function validSnapshot(data){
+ return data && Number.isSafeInteger(data.version) && data.version>=0 && data.state &&
+  typeof data.state==='object' && !Array.isArray(data.state) && Object.values(data.state).every(v=>typeof v==='string');
+}
+function readStored(key){
+ try{return JSON.parse((key===draftKey?sessionStorage:localStorage).getItem(key))}catch{return null}
+}
+function cacheSnapshot(snapshot){
+ try{
+  const cached=readStored(cacheKey);
+  if(!validSnapshot(cached)||cached.version<=snapshot.version)localStorage.setItem(cacheKey,JSON.stringify(snapshot));
+ }catch{}
+}
+function persistDraft(){
+ try{
+  if(pending.size)sessionStorage.setItem(draftKey,JSON.stringify({base:displayedSnapshot,delta:Object.fromEntries(pending)}));
+  else sessionStorage.removeItem(draftKey);
+  return true;
+ }catch{return false}
+}
 function currentValue(key){
  return pending.has(key)?pending.get(key):baseline.get(key);
 }
 function changeField(key,value){
  if(value===baseline.get(key))pending.delete(key);
  else pending.set(key,value);
- el('fileStatus').textContent='';
+ const stored=persistDraft();
+ el('fileStatus').textContent=pending.size
+  ?(stored?'이 탭에 임시 저장했습니다. 공유하려면 DB 저장을 눌러 주세요.':'이 탭에 임시 저장할 수 없습니다. 화면을 닫기 전에 수정 내용을 복사해 주세요.'):'';
  updateChangeStatus();
 }
 // Keep saved activity fields attached to their program when a timetable is reordered.
@@ -1542,7 +1566,7 @@ document.querySelectorAll('#prizes table').forEach((table,t)=>{
     pending.delete(marker);entries.delete(id);row.remove();
    }else changeField(marker,'삭제됨');
    if(pending.has(orderKey))trackOrder();
-   updateChangeStatus();updateCount();add.focus();
+   persistDraft();updateChangeStatus();updateCount();add.focus();
   };
   function moveButton(direction){
    const button=document.createElement('button'),label=direction<0?'위로 이동':'아래로 이동';
@@ -1593,9 +1617,9 @@ document.querySelectorAll('#prizes table').forEach((table,t)=>{
    ids.forEach(id=>append(id));
   },
   refresh(){
-   for(const id of orderedIds(baseline.get(orderKey)))body.append(entries.get(id).row);
+   for(const id of orderedIds(currentValue(orderKey)))body.append(entries.get(id).row);
    for(const {row,cells,prefix,marker} of entries.values()){
-    row.hidden=baseline.get(marker)==='삭제됨';
+    row.hidden=currentValue(marker)==='삭제됨';
     cells.forEach((cell,c)=>cell.textContent=currentValue(prefix+c));
    }
    updateCount();
@@ -1762,6 +1786,7 @@ function updateChangeStatus(){
  el('changeStatus').textContent=changed?'수정 사항 있음':'수정 사항 없음';
  el('changeStatus').dataset.changed=String(changed);
  el('dbSave').disabled=!changed||saving;
+ el('discardDraft').hidden=!changed;
 }
 const publicKey='sb_publishable_89NqMnrNysVre943b1NDuA_8lhSksUZ';
 async function dbRpc(name,args){
@@ -1777,9 +1802,11 @@ async function dbRpc(name,args){
   return data;
  }finally{clearTimeout(timer)}
 }
-function applySnapshot({version,state}){
+function applySnapshot(snapshot){
+ displayedSnapshot=snapshot;
+ const {version,state}=snapshot;
  dbVersion=version;
- prizeTables.forEach(table=>table.prepare(state));
+ prizeTables.forEach(table=>table.prepare({...state,...Object.fromEntries(pending)}));
  for(const [key,value] of Object.entries(state)){
   if(baseline.has(key))baseline.set(key,value);
  }
@@ -1790,6 +1817,10 @@ function applySnapshot({version,state}){
   if(!Object.hasOwn(state,key))baseline.set(key,groupText(parts,baseline));
  }
 }
+el('discardDraft').onclick=()=>{
+ if(!window.confirm('이 탭의 수정을 취소하고 최신 저장본을 열까요?'))return;
+ pending.clear();persistDraft();location.reload();
+};
 el('dbSave').onclick=()=>{
  el('editorName').value='';
  el('savePassword').value='';
@@ -1820,7 +1851,10 @@ el('nameForm').onsubmit=async event=>{
   const data=await dbRpc('save',{base_version:dbVersion,editor,delta:Object.fromEntries(pending),save_password:password.value});
   dbVersion=data.version;
   for(const [key,value] of pending)baseline.set(key,value);
+  displayedSnapshot={version:dbVersion,state:{...displayedSnapshot.state,...Object.fromEntries(pending)}};
+  cacheSnapshot(displayedSnapshot);
   pending.clear();
+  persistDraft();
   el('fileStatus').textContent=editor+' 님의 변경 사항을 DB에 저장했습니다.';
  }catch(error){
   if(error.message==='year_end_invalid_password'){
@@ -1830,8 +1864,8 @@ el('nameForm').onsubmit=async event=>{
    return;
   }
   el('fileStatus').textContent=error.message==='year_end_version_conflict'
-   ?'다른 저장본이 있습니다. 수정한 내용을 복사해 두세요. 새로고침해 최신 저장본을 연 뒤 다시 저장해 주세요.'
-   :'DB 저장을 확인하지 못했습니다. 편집 내용은 이 화면에 남아 있습니다.';
+   ?'다른 저장본이 있습니다. 필요한 수정 내용을 복사한 뒤 ‘임시 수정 취소’를 눌러 최신 저장본을 여세요.'
+   :'DB 저장을 확인하지 못했습니다. 편집 내용을 유지합니다. 연결이 복구되면 다시 시도해 주세요.';
  }finally{
   saving=false;
   el('cancelSave').disabled=false;
@@ -2084,8 +2118,6 @@ function initialize(date){
  render();
 }
 async function checkTime(){
- el('range').textContent='한국 날짜 확인 중…';
- updateChangeStatus();
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),3500);
  let networkDate;
@@ -2106,17 +2138,26 @@ async function checkTime(){
  return networkDate??new Date();
 }
 async function openSchedule(embedded){
- const shell=document.querySelector('.page-shell');
- shell.inert=true;
- el('fileStatus').textContent='최신 저장본을 확인하고 있습니다.';
+ const cached=readStored(cacheKey),draft=readStored(draftKey);
+ const available=validSnapshot(cached)&&cached.version>embedded.version?cached:embedded;
+ const restoring=validSnapshot(draft?.base)&&draft.delta&&typeof draft.delta==='object'&&Object.values(draft.delta).every(v=>typeof v==='string');
+ if(restoring)for(const [key,value] of Object.entries(draft.delta))pending.set(key,value);
+ applySnapshot(restoring?draft.base:available);
+ initialize(new Date());
+ if(restoring)el('fileStatus').textContent='이 탭의 임시 수정을 복원했습니다.';
+ checkTime().then(date=>{if(!touched&&!pending.size&&!document.activeElement?.matches('textarea,input,[contenteditable]'))initialize(date)});
  try{
-  const [date,latest]=await Promise.all([checkTime(),dbRpc('read',{}).catch(()=>null)]);
-  const available=latest && Number.isInteger(latest.version) && latest.state;
-  applySnapshot(available && latest.version>=embedded.version?latest:embedded);
-  initialize(date);
-  el('fileStatus').textContent=available?'':'DB에 연결할 수 없어 사이트에 포함된 저장본을 표시합니다.';
- }finally{
-  shell.inert=false;
+  const latest=await dbRpc('read',{});
+  if(!validSnapshot(latest))throw Error('Invalid snapshot');
+  cacheSnapshot(latest);
+  if(latest.version<=dbVersion)return;
+  if(touched||pending.size||document.activeElement?.matches('textarea,input,[contenteditable]')){
+   el('fileStatus').textContent=pending.size?'DB에 새 저장본이 있습니다. 이 탭의 임시 수정을 유지합니다.':'새 저장본이 있습니다. 새로고침하면 표시됩니다.';
+   return;
+  }
+  applySnapshot(latest);render();
+ }catch{
+  el('fileStatus').textContent='DB 연결 없이 저장본을 표시합니다.'+(pending.size?' 이 탭의 임시 수정을 유지합니다.':'');
  }
 }
 openSchedule(${JSON.stringify(snapshot).replace(/</g,'\\u003c')});
