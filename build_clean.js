@@ -430,7 +430,7 @@ tbody td:last-child {
 #copyNoticeStatus { font-size: .85rem; color: var(--text-sub); }
 #dailyNotices .activity-links { display:flex; flex-wrap:wrap; gap:6px 16px; margin-top:8px; }
 .activity-links a { color:#1e40af; text-underline-offset:3px; }
-#activityDialog { width:min(620px,92vw); max-height:85vh; padding:0; border:0; border-radius:14px; color:#0f172a; }
+#activityDialog { width:1040px; max-width:94vw; max-height:85vh; padding:0; border:0; border-radius:14px; color:#0f172a; }
 #activityDialog::backdrop { background:rgb(15 23 42 / 52%); }
 .activity-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 22px; background:#eff6ff; border-bottom:1px solid #bfdbfe; }
 .activity-heading p,.activity-heading h2 { margin:0; }
