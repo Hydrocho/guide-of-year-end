@@ -414,7 +414,21 @@ tbody td:last-child {
   letter-spacing: -0.03em;
   margin: 0;
 }
-#messageDetails .details-title-wrap { flex-wrap: wrap; }
+#details > .overview-editor { margin-bottom:16px; }
+.date-header-group, .notice-actions { flex-wrap:wrap; }
+.notice-actions { display:flex; align-items:center; gap:8px; }
+.notice-copy { background:#1d4ed8; color:white; border-color:#1d4ed8; }
+.notice-copy:hover { background:#1e40af; border-color:#1e40af; }
+#noticePreview { width:900px; max-width:94vw; max-height:86vh; padding:0; border:1px solid var(--border-subtle); border-radius:14px; color:var(--text-main); }
+#noticePreview::backdrop { background:rgb(15 23 42 / 52%); }
+.preview-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 20px; background:#eff6ff; }
+.preview-head h2 { font-size:1.2rem; margin:0; }
+.preview-tools { margin:16px 20px 0; }
+.preview-body { padding:0 20px 20px; }
+.preview-body [hidden] { display:none; }
+#noticeSite { overflow-wrap:anywhere; }
+#previewStatus { font-size:.85rem; color:var(--text-sub); }
+#copyNoticeStatus:not(:empty) { margin-bottom:10px; }
 #copyNoticeStatus { font-size: .85rem; color: var(--text-sub); }
 #dailyNotices .activity-links { display:flex; flex-wrap:wrap; gap:6px 16px; margin-top:8px; }
 .activity-links a { color:#1e40af; text-underline-offset:3px; }
@@ -829,11 +843,7 @@ textarea[data-field]:focus-visible {
         <line x1="8" y1="2" x2="8" y2="6"></line>
         <line x1="3" y1="10" x2="21" y2="10"></line>
       </svg>
-      일일 시간표
-    </button>
-    <button type="button" class="view-tab" role="tab" id="messages-tab" aria-controls="messages" aria-selected="false" tabindex="-1">
-      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 4h18v13H9l-6 4z M7 9h10 M7 13h7"/></svg>
-      일자별 안내 메시지
+      시간표·활동 안내
     </button>
     <button type="button" class="view-tab" role="tab" id="prizes-tab" aria-controls="prizes" aria-selected="false" tabindex="-1">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -914,13 +924,22 @@ textarea[data-field]:focus-visible {
             <label><input type="radio" name="schedule-mode" value="weekly" checked aria-controls="grid"><span>주간</span></label>
           </div>
           <h2 id="range" aria-live="polite"></h2>
+          <div class="notice-actions">
+            <button type="button" class="action notice-copy" id="copyNotices" disabled>안내 메시지 복사</button>
+            <button type="button" class="action" id="previewNotices" aria-haspopup="dialog" disabled>메시지 미리보기</button>
+          </div>
         </div>
         <button type="button" class="action" id="printWeek">주간 시간표 PDF · 인쇄</button>
       </div>
+      <div id="copyNoticeStatus" role="status"></div>
       <div class="scroll"><table aria-label="학년말 프로그램 일일 시간표" id="grid"></table></div>
     </div>
 
     <section class="details" id="details" tabindex="-1">
+      <label class="overview-editor detail-rows">
+        <strong class="row-title">오늘의 종합 안내</strong>
+        <textarea id="dayOverview" rows="2" maxlength="16000" disabled placeholder="오늘 전체에 해당하는 안내를 입력하세요."></textarea>
+      </label>
       <div class="details-top">
         <div class="details-title-wrap">
           <div class="details-icon-chip">
@@ -936,42 +955,29 @@ textarea[data-field]:focus-visible {
           <h2 id="dayTitle"></h2>
         </div>
       </div>
-      <label class="overview-editor detail-rows">
-        <strong class="row-title">오늘의 종합 안내</strong>
-        <textarea id="dayOverview" rows="2" maxlength="16000" disabled placeholder="오늘 전체에 해당하는 안내를 입력하세요."></textarea>
-      </label>
       <div class="detail-rows" id="rows"></div>
     </section>
   </div>
 
-  <div class="workspace" role="tabpanel" id="messages" aria-labelledby="messages-tab" hidden>
-    <section class="details" id="messageDetails" tabindex="-1">
-      <div class="details-top">
-        <div class="details-title-wrap">
-          <div class="details-icon-chip">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="8" y1="6" x2="21" y2="6"></line>
-              <line x1="8" y1="12" x2="21" y2="12"></line>
-              <line x1="8" y1="18" x2="21" y2="18"></line>
-              <line x1="3" y1="6" x2="3.01" y2="6"></line>
-              <line x1="3" y1="12" x2="3.01" y2="12"></line>
-              <line x1="3" y1="18" x2="3.01" y2="18"></line>
-            </svg>
-          </div>
-          <h2 id="dailyNoticeTitle">일자별 안내 메시지</h2>
-          <button type="button" id="copyNotices" class="action" disabled>전체 복사</button>
-          <button type="button" class="action" id="downloadNotices" disabled>서식 파일 받기 (RTF)</button>
-          <span id="copyNoticeStatus" role="status"></span>
-        </div>
-      </div>
+  <dialog id="noticePreview" aria-labelledby="dailyNoticeTitle">
+    <div class="preview-head">
+      <h2 id="dailyNoticeTitle"></h2>
+      <form method="dialog"><button class="action" autofocus>닫기</button></form>
+    </div>
+    <div class="preview-tools notice-actions">
+      <button type="button" class="action notice-copy" id="copyPreview">안내 메시지 복사</button>
+      <button type="button" class="action" id="downloadNotices">서식 파일 받기 (RTF)</button>
+      <span id="previewStatus" role="status"></span>
+    </div>
+    <div class="preview-body">
       <p id="noticeSite"><span>주간 시간표와 교시별 활동 안내는 아래 사이트에서 확인하실 수 있습니다.</span><br><a href="https://hydrocho.github.io/guide-of-year-end/">https://hydrocho.github.io/guide-of-year-end/</a><br><span>아울러 학생들에게는 다음 주 활동 내용을 미리 알려주지 말아주세요.</span></p>
       <div class="overview-editor detail-rows">
         <strong class="row-title">오늘의 종합 안내</strong>
         <div id="noticeOverview" class="notice-body" hidden></div>
       </div>
       <ol id="dailyNotices" class="detail-rows message-periods"></ol>
-    </section>
-  </div>
+    </div>
+  </dialog>
 
   <!-- Tab 2: Prizes Plan -->
   <div role="tabpanel" id="prizes" aria-labelledby="prizes-tab" tabindex="0" hidden>
@@ -1243,27 +1249,20 @@ textarea[data-field]:focus-visible {
 
 <script>
 const viewTabs = Array.from(document.querySelectorAll('.view-tab'));
-const scheduleCalendar = document.querySelector('#schedule .calendar');
-const scheduleAgenda = document.querySelector('#schedule .agenda');
 function selectView(selected) {
-  const panel = document.getElementById(selected.getAttribute('aria-controls'));
-  if (panel.classList.contains('workspace') && scheduleAgenda.parentElement !== panel) {
-    panel.prepend(scheduleCalendar, scheduleAgenda);
-  }
   for (const tab of viewTabs) {
     const active = tab === selected;
     tab.setAttribute('aria-selected', String(active));
     tab.tabIndex = active ? 0 : -1;
     document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
   }
-  if(panel.id==='messages')renderDailyNotices();
   selected.focus();
 }
 const accessDialog=document.getElementById('accessDialog');
 const accessPassword=document.getElementById('accessPassword');
 let requestedTab=null;
 function requestView(tab) {
-  if(tab.id==='schedule-tab'||tab.id==='messages-tab'||tab.getAttribute('aria-selected')==='true'){
+  if(tab.id==='schedule-tab'||tab.getAttribute('aria-selected')==='true'){
     selectView(tab);
     return;
   }
@@ -2493,7 +2492,7 @@ function renderDailyNotices(){
   addRow(item.period,item.title,lines.join('\n')||'(준비중)',item.start,item.span);
  }
  el('dailyNotices').innerHTML=rows.join('');
- el('copyNoticeStatus').textContent='';
+ el('noticeOverview').parentElement.hidden=!overview.trim();
 }
 function rtfText(value){
  return value.replace(/\r\n?|\n|[\\{}]|[^\x20-\x7e]/g,ch=>{
@@ -2539,6 +2538,12 @@ function noticeClipboardContent(){
  }
  return {'text/plain':plain.join('\n\n'),'text/html':rich.join(''),'text/rtf':rtf.join('')+'}'};
 }
+el('previewNotices').onclick=()=>{
+ touched=true;
+ renderDailyNotices();
+ el('previewStatus').textContent='';
+ el('noticePreview').showModal();
+};
 el('downloadNotices').onclick=()=>{
  const content=noticeClipboardContent();
  const url=URL.createObjectURL(new Blob([content['text/rtf']],{type:'application/rtf'}));
@@ -2547,7 +2552,7 @@ el('downloadNotices').onclick=()=>{
  link.download=dateAt(week,day)+' 일자별 안내 메시지.rtf';
  link.click();
  setTimeout(()=>URL.revokeObjectURL(url),60000);
- el('copyNoticeStatus').textContent='RTF 파일을 Word에서 열고 전체 선택 후 복사해 붙여넣으세요.';
+ el('previewStatus').textContent='RTF 파일을 Word에서 열고 전체 선택 후 복사해 붙여넣으세요.';
 };
 function copyWithEvent(content){
  let written=false;
@@ -2561,9 +2566,10 @@ function copyWithEvent(content){
  try{return document.execCommand('copy') && written}
  finally{document.removeEventListener('copy',onCopy)}
 }
-el('copyNotices').onclick=async()=>{
+el('copyPreview').onclick=el('copyNotices').onclick=async()=>{
+ renderDailyNotices();
  const content=noticeClipboardContent();
- const status=el('copyNoticeStatus');
+ const status=el(el('noticePreview').open?'previewStatus':'copyNoticeStatus');
  try{
   if(!navigator.clipboard?.write || !window.ClipboardItem)throw Error();
   const formats={};
@@ -3126,7 +3132,8 @@ function render(){
  updateChangeStatus();
  const dailyEntries=weeks[week][1];
  const iso=dateAt(week,day);
- el('copyNotices').disabled=el('downloadNotices').disabled=false;
+ el('copyNoticeStatus').textContent='';
+ el('copyNotices').disabled=el('previewNotices').disabled=!dailyEntries[day].length;
  el('dayOverview').disabled=!dailyEntries[day].length;
  el('dayOverview').value=currentValue(overviewKey(iso))||'';
  el('range').textContent=iso.slice(0,4)+'년 '+Number(iso.slice(5,7))+'월 '+Number(iso.slice(8))+'일 ('+dow[day]+')';
@@ -3176,12 +3183,7 @@ function render(){
 el('grid').onclick=e=>{
  const btn=e.target.closest('button');if(!btn)return;
  touched=true;day=Number(btn.dataset.day);active=Number(btn.dataset.period||0);render();
- let target;
- if(el('messages').hidden){
-  target=active?el('item-'+active):el('details');
- }else{
-  target=active?el('dailyNotices').querySelector('[data-start="'+active+'"]'):el('messageDetails');
- }
+ const target=active?el('item-'+active):el('details');
  target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});
 };
 function activityLabel(date,period){
@@ -3207,6 +3209,7 @@ function openLinkedActivity(){
   if(el('activityDialog').open)el('activityDialog').close();
   return false;
  }
+ if(el('noticePreview').open)el('noticePreview').close();
  linkedActivity={date,period,item};
  [week,day]=indices;
  active=item.start;
