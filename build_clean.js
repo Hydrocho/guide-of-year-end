@@ -840,6 +840,8 @@ textarea[data-field]:focus-visible {
   #weeklyPrintSheet :is(.sport,.creative,.event) { background: #fff4ce; }
   #weeklyPrintSheet .vacant { background: linear-gradient(to bottom right, transparent 49.6%, #999 50%, transparent 50.4%); }
 }
+.schedule-change { margin:12px 0; padding:12px 16px; border-left:3px solid #2563eb; background:#eff6ff; color:#172554; line-height:1.55; }
+.schedule-change p { margin:.3em 0; }
 </style>
 </head>
 <body>
@@ -941,6 +943,13 @@ textarea[data-field]:focus-visible {
         </div>
         <button type="button" class="action" id="printWeek">주간 시간표 PDF · 인쇄</button>
       </div>
+      <aside class="schedule-change" aria-label="학년말 프로그램 일정 변경 안내">
+        <strong>학년말 프로그램 일정 변경 안내</strong>
+        <p>12월 18일(금) 3교시는 참참참 대신 22일에 예정했던 협동 공 굴리기를 진행합니다.</p>
+        <p>12월 22일(화)에는 3교시에 AI 게임을 개별 연습하고, 4교시에는 청개구리 가위바위보 대신 테니스·4구·세균전 반 대항전을 진행합니다.</p>
+        <p>테니스는 여학생, 4구는 남학생, 세균전은 성별에 관계없이 각 반에서 1명씩 선발합니다. 지난 AI 반 대항전 대표는 제외하며, 이번 대회에서도 한 학생은 한 종목만 대표합니다.</p>
+        <a class="guide-download" href="./ai-games-dec22-guide.pdf" download="12월 22일 AI 게임 대결 안내.pdf">12월 22일 AI 게임 안내 PDF 다운로드</a>
+      </aside>
       <div id="copyNoticeStatus" role="status"></div>
       <div class="scroll"><table aria-label="학년말 프로그램 일일 시간표" id="grid"></table></div>
     </div>
@@ -1389,10 +1398,11 @@ el('dayOverview').oninput=event=>{
  touched=true;
  changeField(overviewKey(dateAt(week,day)),event.target.value);
 };
-function activityDownload(title){
+function activityDownload(title,date){
  let file,label,filename,posterLink='';
  if(title.startsWith('AI 게임 대결 (')){
-  file='ai-games-guide.pdf';label='통합 설명서 PDF 다운로드';filename='AI 게임 대결 통합 설명서.pdf';
+  const december22=date==='2026-12-22';
+  file=december22?'ai-games-dec22-guide.pdf':'ai-games-guide.pdf';label='통합 설명서 PDF 다운로드';filename=december22?'12월 22일 AI 게임 대결 안내.pdf':'AI 게임 대결 통합 설명서.pdf';
  }else if(title==='영어단어 공부'){
   file='english-vocabulary-guide.pdf';label='교사용 안내 PDF 다운로드';filename='영어단어 공부 교사용 수업 안내.pdf';
  }else if(title==='교과서 표지 꾸미기 대회'){
@@ -1406,7 +1416,7 @@ function activityDownload(title){
 }
 function noticeBodyHtml(text){
  let html=escapeText(text);
- for(const url of ["https://kimju.kr/vs/", "https://hydrocho.github.io/guide-of-year-end/ai-games-guide.pdf", "https://hydrocho.github.io/guide-of-year-end/dance-meeting.pdf", "https://hydrocho.github.io/guide-of-year-end/graduation-meeting.pdf"]){
+ for(const url of ["https://kimju.kr/vs/", "https://hydrocho.github.io/guide-of-year-end/ai-games-dec22-guide.pdf", "https://hydrocho.github.io/guide-of-year-end/ai-games-guide.pdf", "https://hydrocho.github.io/guide-of-year-end/dance-meeting.pdf", "https://hydrocho.github.io/guide-of-year-end/graduation-meeting.pdf"]){
   html=html.replaceAll(url,'<a href="'+url+'">'+url+'</a>');
  }
  return html;
@@ -2090,7 +2100,7 @@ function render(){
      +'<div class=\"row-title-bar\">'
        +'<strong class=\"row-title\">'+escapeText(e.title)+'</strong>'
        +typeTag
-       +activityDownload(e.title)
+       +activityDownload(e.title,iso)
      +'</div>'
      +'<div class=\"desc-box\">'
        +fieldMarkup(e,'description')
@@ -2133,7 +2143,7 @@ function renderLinkedActivity(){
  el('activityTitle').textContent=item.title;
  el('activityContent').innerHTML=Object.keys(fieldLabels).filter(field=>activity[field]?.trim())
   .map(field=>'<strong>'+fieldLabels[field]+'</strong><p>'+noticeBodyHtml(activity[field])+'</p>').join('')||'<p>준비중</p>';
- el('activityContent').insertAdjacentHTML('beforeend',activityDownload(item.title));
+ el('activityContent').insertAdjacentHTML('beforeend',activityDownload(item.title,date));
 }
 function openLinkedActivity(){
  const params=new URLSearchParams(location.hash.slice(1));
