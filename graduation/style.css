@@ -1,0 +1,47 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f6f8fc;color:#162641;font:15px/1.5 "Pretendard","Malgun Gothic",sans-serif;letter-spacing:-.03em}
+main{max-width:1344px;margin:0 auto;padding:42px 4%}
+header,nav,.tools,.summary,#actions:not([hidden]),.link{display:flex;align-items:center}
+.badge{display:grid;place-items:center;width:44px;height:44px;background:#305fe3;color:white;border-radius:13px}
+h1{font-size:clamp(21px,3vw,29px);letter-spacing:-.055em;margin:0 0 0 13px}
+button,input{font:inherit;color:inherit;letter-spacing:inherit}
+button{cursor:pointer;border:1px solid #d6deec;border-radius:8px;padding:9px 15px;background:white;font-weight:600;font-size:14px;white-space:nowrap}
+button:hover{background:#edf3ff;color:#2453cd}
+button:disabled{cursor:default;opacity:.55}
+.primary,.primary:hover{background:#2859dc;color:white;border-color:#2859dc}
+nav{margin:22px 0;border-bottom:1px solid #d6deec;gap:24px}
+nav button{padding:12px 3px;background:none;border:none;border-radius:0;color:#687891;font-size:16px;border-bottom:3px solid transparent}
+[aria-pressed=true]{border-color:#305fe3;color:#2453cd}
+.summary{background:linear-gradient(112deg,#e2edff,#edf4ff);border:1px solid #d6e5ff;border-radius:16px;padding:30px 0;position:relative;overflow:hidden}
+.summary div{padding:0 3.5%;display:grid;gap:4px;border-left:1px solid #ceddf5}
+.summary div:first-child{border:0;min-width:24%}
+.summary span,#hint,footer,#status{font-size:14px;color:#586982}
+.summary b{font-size:21px}
+.summary strong{font-size:32px;color:#214fc8;line-height:1.25}
+.summary svg{position:absolute;right:3%;width:190px}
+.tools{gap:14px;margin:32px 0 8px;flex-wrap:wrap}
+h2{font-size:20px;margin:0}
+#actions{margin-left:auto;gap:7px}
+#status.error{color:#bb332a}
+#hint,footer{margin:10px 0 14px;font-size:13px}
+.scroll{overflow:auto;border:1px solid #d6deea;border-radius:12px;background:white;max-height:62vh}
+table{width:100%;min-width:1060px;table-layout:fixed;border-spacing:0;font-size:14px}
+th,td{height:46px;text-align:center;border-right:1px solid #e1e7f0;padding:0}
+th{background:#edf1f8;color:#455673;font-size:13px;position:sticky;top:0;z-index:2}
+td{border-top:1px solid #e1e7f0;overflow-wrap:anywhere}
+td:first-child{color:#76859e;background:#f8faff;font-size:13px}
+td:last-child,th:last-child{border-right:none}
+td input{width:100%;height:45px;min-width:0;border:0;padding:0 10px;background:transparent}
+input:focus{outline:2px solid #426fea;outline-offset:-2px;background:#f5f9ff}
+input::placeholder{color:#97a4b8}
+.num,td:nth-child(n+6):nth-child(-n+9){text-align:right;font-variant-numeric:tabular-nums}
+td:nth-child(9){background:#f5f9ff;color:#2951bc;font-weight:bold;padding:0 10px}
+td button{border:none;color:#8291a9;padding:3px 9px;font-size:19px;font-weight:400}
+td button:hover{background:#fff2ee;color:#c13e36}
+a{color:#2453cd;text-decoration:none;white-space:nowrap}
+.link a{padding-right:8px}
+.past td{padding:10px}
+.past td:nth-child(3),.past td:nth-child(4){text-align:left}
+.past :is(th,td,col):last-child{display:none}
+@media(max-width:1050px){.summary svg{display:none}.summary{justify-content:space-around}}
+@media(max-width:740px){main{padding:22px 14px}.summary{display:grid;grid-template-columns:1.3fr 1fr;gap:16px 0;padding:18px 8px}.summary div{padding:0 10px;border:0}.summary strong,.summary b{font-size:19px}.tools{margin-top:22px;gap:9px}#actions{width:100%;margin:0}#actions button{flex:1;padding:8px}nav{margin:14px 0}#hint,footer{word-break:keep-all}}

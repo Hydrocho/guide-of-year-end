@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>졸업식 구입 희망 물품</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="history.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<main>
+<header><span class="badge"><svg width="27" height="27" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 12L16 5L30 12L16 19Z M7 15V23Q16 29 25 23V15 M30 12V22"/></svg></span>
+<h1>졸업식 구입 희망 물품</h1></header>
+<nav><button id="current" aria-pressed="true">올해 희망 목록</button><button id="past" aria-pressed="false">작년 구매 내역</button></nav>
+<section class="summary">
+<div><span id="label">예상 총액</span><strong id="total">0원</strong></div>
+<div><span>품목 수</span><b id="count">0개</b></div>
+<div><span>물품 금액</span><b id="subtotal">0원</b></div>
+<div><span>배송비</span><b id="fees">0원</b></div>
+<svg viewBox="0 0 210 130" aria-hidden="true">
+<ellipse cx="108" cy="110" rx="77" ry="6" fill="#ccddff"/>
+<g transform="rotate(-9 107 63)">
+<path d="M69 49V81Q107 106 147 81V49" fill="#3156bf"/>
+<path d="M108 58V94Q131 93 147 81V49" fill="#193d9d"/>
+<path d="M32 43L108 14L184 43L108 74Z" fill="#4e7bf4"/>
+<path d="M32 43V49L108 80L184 49V43L108 74Z" fill="#244ab3"/>
+<path d="M108 43L53 55V83" stroke="#ffbf37" stroke-width="4" fill="none"/>
+<circle cx="108" cy="43" r="5" fill="#ffd36c"/><path d="M53 74L45 94H61Z" fill="#ffb219"/></g>
+<path d="M27 15l3 9 9 3-9 3-3 9-3-9-9-3 9-3zM177 75l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#ffb624"/>
+<path d="M17 71l9 5M156 11l6-8M191 49l10-2" stroke="#7399ff" stroke-width="5"/>
+</svg></section>
+<div class="tools"><h2 id="heading">희망 물품</h2><span id="status" role="status"></span>
+<div id="actions"><button id="reload" title="다시 불러오기">새로고침</button><button id="add">＋ 행 추가</button><button class="primary" id="save">저장하기</button></div></div>
+<p id="hint"></p>
+<div class="scroll"><table>
+<colgroup><col width="45"><col width="86"><col width="19%"><col><col width="12%"><col width="106"><col width="72"><col width="96"><col width="120"><col width="46"></colgroup>
+<thead><tr><th>#</th><th>학급</th><th>물품명</th><th>옵션 · 비고</th><th>상품 링크</th><th>단가(원)</th><th>수량</th><th>배송비(원)</th><th>합계(원)</th><th>삭제</th></tr></thead>
+<tbody></tbody></table></div>
+<footer>행별 합계 = 단가 × 수량 + 배송비　·　묶음 배송비는 한 행에만 입력하세요.</footer>
+</main></body></html>
