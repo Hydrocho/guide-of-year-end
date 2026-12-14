@@ -58,9 +58,9 @@ button:disabled { opacity:.55; cursor:default }
 <template id="ticket">
 <article class="ticket">
 <header class="ticket-head"><h2>영화 관람표</h2><time datetime="2026-12-15">2026.12.15 (화)</time></header>
-<div class="stub"><p class="person"></p><p>메가박스 수원스타필드</p></div>
+<div class="stub"><p class="person"></p><p>메가박스 수원스타필드 (7층)</p></div>
 <div class="frame"><div><span>상영관</span><strong class="hall"></strong></div><div><span>지정 좌석</span><strong class="seat"></strong></div></div>
-<p class="time"></p>
+<p class="time"><span class="queue"></span><br><span class="showtime"></span></p>
 </article>
 </template>
 <script src="./cinema-seats.js"></script>
@@ -91,7 +91,8 @@ function showTickets() {
       ticket.querySelector('.person').textContent = '3학년 ' + group + '반 ' + number + '번';
       ticket.querySelector('.hall').textContent = firstHall ? '1관' : '6관';
       ticket.querySelector('.seat').textContent = seat;
-      ticket.querySelector('.time').textContent = firstHall ? '줄 서기 13:20까지 · 상영 시작 13:40' : '줄 서기 13:30까지 (영화관 입구 앞) · 상영 시작 13:50';
+      ticket.querySelector('.queue').textContent = firstHall ? '줄 서기 13:20까지' : '줄 서기 13:30까지 (영화관 입구 앞)';
+      ticket.querySelector('.showtime').textContent = firstHall ? '상영 시작 13:40' : '상영 시작 13:50';
       sheet.append(ticket);
     }
     sheets.append(sheet);
