@@ -91,7 +91,7 @@ function showTickets() {
       ticket.querySelector('.person').textContent = '3학년 ' + group + '반 ' + number + '번';
       ticket.querySelector('.hall').textContent = firstHall ? '1관' : '6관';
       ticket.querySelector('.seat').textContent = seat;
-      ticket.querySelector('.queue').textContent = firstHall ? '줄 서기 13:20까지' : '줄 서기 13:30까지 (영화관 입구 앞)';
+      ticket.querySelector('.queue').textContent = firstHall ? '영화관 매표소 앞 줄 서기 13:20까지' : '줄 서기 13:30까지 (영화관 입구 앞)';
       ticket.querySelector('.showtime').textContent = firstHall ? '상영 시작 13:40' : '상영 시작 13:50';
       sheet.append(ticket);
     }
