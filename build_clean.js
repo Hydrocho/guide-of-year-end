@@ -842,6 +842,7 @@ textarea[data-field]:focus-visible {
 }
 .schedule-change { margin:12px 0; padding:12px 16px; border-left:3px solid #2563eb; background:#eff6ff; color:#172554; line-height:1.55; }
 .schedule-change p { margin:.3em 0; }
+.worksheet-links { display:inline-flex; flex-wrap:wrap; gap:4px; margin-right:6px; }
 </style>
 </head>
 <body>
@@ -1399,6 +1400,12 @@ el('dayOverview').oninput=event=>{
  changeField(overviewKey(dateAt(week,day)),event.target.value);
 };
 function activityDownload(title,date){
+ if(title==='고교학점제 특강'&&date==='2026-12-15'){
+  return '<span class="worksheet-links">'+
+   '<a class="guide-download" href="./high-school-worksheet-1.pdf" download="고교학점제1 활동지.pdf">활동지 1 PDF</a>'+
+   '<a class="guide-download" href="./high-school-worksheet-2.pdf" download="고교학점제2 활동지.pdf">활동지 2 PDF</a>'+
+   '<a class="guide-download" href="./high-school-answers.html" target="_blank" rel="noopener">활동지 1·2 정답 보기</a></span>';
+ }
  let file,label,filename,additionalLink='';
  if(title.startsWith('AI 게임 대결 (')){
   const december22=date==='2026-12-22';
