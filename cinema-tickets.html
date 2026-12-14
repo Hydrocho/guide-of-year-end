@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>학급별 영화표 인쇄 · 12월 15일</title>
+<style>
+* { box-sizing:border-box }
+:root { --ink:#202020; --paper:#fff }
+body { margin:0; font:16px/1.5 "Malgun Gothic",sans-serif; color:var(--ink); background:#efefef }
+main { max-width:1170px; margin:auto; padding:34px 26px }
+.tools { padding-bottom:20px; margin-bottom:22px; border-bottom:1px solid #bcbcbc }
+h1 { font-size:1.8rem; letter-spacing:-.05em; margin:0 0 14px }
+.controls { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+select, button { font:inherit; padding:7px 14px; border-radius:5px; border:1px solid #888; background:#fff }
+button { background:#333; color:white; cursor:pointer }
+button:disabled { opacity:.55; cursor:default }
+#status { color:#555 }
+.sheet { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-bottom:14px }
+.ticket { position:relative; isolation:isolate; overflow:hidden; border:1px solid var(--ink); border-radius:5px; background:var(--paper); padding:18px 40px; min-height:275px; display:flex; flex-direction:column; justify-content:space-between; gap:10px; box-shadow:0 2px 6px #00000012; print-color-adjust:exact; -webkit-print-color-adjust:exact }
+.ticket h2,.ticket p { margin:0 }
+.ticket-head { display:flex; align-items:center; justify-content:space-between; gap:10px; border-bottom:1px solid #aaa; padding-bottom:7px }
+.ticket-head h2 { font:900 1.55rem/1.2 "Batang","바탕",serif; letter-spacing:-.08em }
+.ticket-head time { font:700 .85rem/1.2 Consolas,monospace; color:#444 }
+.stub { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 10px; font-size:.85rem }
+.person { font-weight:700 }
+.frame { position:relative; overflow:hidden; display:grid; grid-template-columns:1fr 1.25fr; align-items:center; padding:21px 12px; border:1px solid #333; border-radius:3px; background:#f6f6f6; text-align:center }
+.frame::before,.frame::after { content:""; position:absolute; inset-inline:0; height:10px; background:#303030 repeating-linear-gradient(to right,transparent 0 5px,#fff 5px 13px,transparent 13px 20px) center / 100% 4px no-repeat }
+.frame::before { top:0 }
+.frame::after { bottom:0 }
+.frame div+div { border-left:1px solid #999 }
+.frame span { display:block; font-size:.76rem; font-weight:bold }
+.frame strong { display:block; font:700 2.8rem/1.12 Consolas,"Malgun Gothic",monospace; letter-spacing:-.06em }
+.time { border-top:1px dashed #aaa; padding-top:8px; font-size:.87rem; font-weight:600 }
+@media screen and (max-width:760px) { main { padding:20px 12px } .sheet { grid-template-columns:1fr } .ticket { padding-inline:32px } }
+@page { size:A4 portrait; margin:10mm }
+@media print {
+ body { background:white } main { max-width:none; padding:0 } .tools { display:none }
+ .sheet { height:276mm; grid-template-rows:repeat(2,minmax(0,1fr)); gap:4mm; margin:0; break-inside:avoid }
+ .sheet + .sheet { break-before:page }
+ .ticket { min-height:0; padding:7mm 5mm; box-shadow:none; break-inside:avoid }
+}
+</style>
+</head>
+<body>
+<main>
+<header class="tools">
+<h1>학급별 영화표 인쇄</h1>
+<div class="controls">
+<label for="classroom">3학년 학급</label>
+<select id="classroom"><option value="">학급 선택</option></select>
+<button id="print" type="button" disabled>A4 세로 인쇄</button>
+<span id="status" role="status">학급을 선택하면 영화표를 4장씩 인쇄할 수 있습니다.</span>
+</div>
+</header>
+<div id="sheets"></div>
+</main>
+<template id="ticket">
+<article class="ticket">
+<header class="ticket-head"><h2>영화 관람표</h2><time datetime="2026-12-15">2026.12.15 (화)</time></header>
+<div class="stub"><p class="person"></p><p>메가박스 수원스타필드</p></div>
+<div class="frame"><div><span>상영관</span><strong class="hall"></strong></div><div><span>지정 좌석</span><strong class="seat"></strong></div></div>
+<p class="time"></p>
+</article>
+</template>
+<script src="./cinema-seats.js"></script>
+<script>
+const classroom = document.querySelector('#classroom');
+const sheets = document.querySelector('#sheets');
+const printButton = document.querySelector('#print');
+const statusText = document.querySelector('#status');
+for (const group of Object.keys(cinemaSeats)) classroom.add(new Option(group + '반', group));
+
+function showTickets() {
+  const group = classroom.value;
+  sheets.replaceChildren();
+  printButton.disabled = !group;
+  if (!group) {
+    statusText.textContent = '학급을 선택하면 영화표를 4장씩 인쇄할 수 있습니다.';
+    return;
+  }
+  const firstHall = Number(group) <= 5;
+  const students = Object.entries(cinemaSeats[group]);
+  const pageCount = Math.ceil(students.length / 4);
+  statusText.textContent = '영화표 ' + students.length + '장 · A4 세로 ' + pageCount + '쪽';
+  for (let start = 0; start < students.length; start += 4) {
+    const sheet = document.createElement('div');
+    sheet.className = 'sheet';
+    for (const [number, seat] of students.slice(start, start + 4)) {
+      const ticket = document.querySelector('#ticket').content.cloneNode(true);
+      ticket.querySelector('.person').textContent = '3학년 ' + group + '반 ' + number + '번';
+      ticket.querySelector('.hall').textContent = firstHall ? '1관' : '6관';
+      ticket.querySelector('.seat').textContent = seat;
+      ticket.querySelector('.time').textContent = firstHall ? '줄 서기 13:20까지 · 상영 시작 13:40' : '줄 서기 13:30까지 (영화관 입구 앞) · 상영 시작 13:50';
+      sheet.append(ticket);
+    }
+    sheets.append(sheet);
+  }
+}
+classroom.addEventListener('change', showTickets);
+printButton.addEventListener('click', () => window.print());
+classroom.value = '1';
+showTickets();
+</script>
+</body>
+</html>

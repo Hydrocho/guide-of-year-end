@@ -1399,10 +1399,13 @@ el('dayOverview').oninput=event=>{
  changeField(overviewKey(dateAt(week,day)),event.target.value);
 };
 function activityDownload(title,date){
- let file,label,filename,posterLink='';
+ let file,label,filename,additionalLink='';
  if(title.startsWith('AI 게임 대결 (')){
   const december22=date==='2026-12-22';
   file=december22?'ai-games-dec22-guide.pdf':'ai-games-guide.pdf';label='통합 설명서 PDF 다운로드';filename=december22?'12월 22일 AI 게임 대결 안내.pdf':'AI 게임 대결 통합 설명서.pdf';
+ }else if(title==='영화관 영화 감상'&&date==='2026-12-15'){
+  file='cinema-seating-dec15.pdf';label='학급별 좌석 배치표 PDF 다운로드';filename='12월 15일 영화관 좌석 배치표 (최종 명단).pdf';
+  additionalLink=' <a class="guide-download" href="./cinema-tickets.html" target="_blank" rel="noopener">영화표 인쇄</a>';
  }else if(title==='영어단어 공부'){
   file='english-vocabulary-guide.pdf';label='교사용 안내 PDF 다운로드';filename='영어단어 공부 교사용 수업 안내.pdf';
  }else if(title==='교과서 표지 꾸미기 대회'){
@@ -1410,13 +1413,13 @@ function activityDownload(title,date){
  }else if(title==='댄스영상 제작 회의'||title==='졸업영상 제작 회의'){
   file=title==='댄스영상 제작 회의'?'dance-meeting.pdf':'graduation-meeting.pdf';
   label='회의 기록지 PDF 다운로드';filename=title+' 기록지.pdf';
-  posterLink=' <a class="guide-download" href="./graduation-film-festival.jpg" download="졸업 영상제 규정.jpg">졸업 영상제 규정 JPG 다운로드</a>';
+  additionalLink=' <a class="guide-download" href="./graduation-film-festival.jpg" download="졸업 영상제 규정.jpg">졸업 영상제 규정 JPG 다운로드</a>';
  }else return '';
- return '<a class="guide-download" href="./'+file+'" download="'+filename+'">'+label+'</a>'+posterLink;
+ return '<a class="guide-download" href="./'+file+'" download="'+filename+'">'+label+'</a>'+additionalLink;
 }
 function noticeBodyHtml(text){
  let html=escapeText(text);
- for(const url of ["https://kimju.kr/vs/", "https://hydrocho.github.io/guide-of-year-end/ai-games-dec22-guide.pdf", "https://hydrocho.github.io/guide-of-year-end/ai-games-guide.pdf", "https://hydrocho.github.io/guide-of-year-end/dance-meeting.pdf", "https://hydrocho.github.io/guide-of-year-end/graduation-meeting.pdf"]){
+ for(const url of ["https://hydrocho.github.io/guide-of-year-end/cinema-seating-dec15.pdf", "https://kimju.kr/vs/", "https://hydrocho.github.io/guide-of-year-end/ai-games-dec22-guide.pdf", "https://hydrocho.github.io/guide-of-year-end/ai-games-guide.pdf", "https://hydrocho.github.io/guide-of-year-end/dance-meeting.pdf", "https://hydrocho.github.io/guide-of-year-end/graduation-meeting.pdf"]){
   html=html.replaceAll(url,'<a href="'+url+'">'+url+'</a>');
  }
  return html;
