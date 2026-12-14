@@ -828,8 +828,6 @@ textarea[data-field]:focus-visible {
   #weeklyPrintSheet :is(.sport,.creative,.event) { background: #fff4ce; }
   #weeklyPrintSheet .vacant { background: linear-gradient(to bottom right, transparent 49.6%, #999 50%, transparent 50.4%); }
 }
-.schedule-change { margin:12px 0; padding:12px 16px; border-left:3px solid #2563eb; background:#eff6ff; color:#172554; line-height:1.55; }
-.schedule-change p { margin:.3em 0; }
 .worksheet-links { display:inline-flex; flex-wrap:wrap; gap:4px; margin-right:6px; }
 </style>
 </head>
@@ -932,13 +930,6 @@ textarea[data-field]:focus-visible {
         </div>
         <button type="button" class="action" id="printWeek">주간 시간표 PDF · 인쇄</button>
       </div>
-      <aside class="schedule-change" aria-label="학년말 프로그램 일정 변경 안내">
-        <strong>학년말 프로그램 일정 변경 안내</strong>
-        <p>12월 18일(금) 3교시는 참참참 대신 22일에 예정했던 협동 공 굴리기를 진행합니다.</p>
-        <p>12월 22일(화)에는 3교시에 AI 게임을 개별 연습하고, 4교시에는 청개구리 가위바위보 대신 테니스·4구·세균전 반 대항전을 진행합니다.</p>
-        <p>테니스는 여학생, 4구는 남학생, 세균전은 성별에 관계없이 각 반에서 1명씩 선발합니다. 지난 AI 반 대항전 대표는 제외하며, 이번 대회에서도 한 학생은 한 종목만 대표합니다.</p>
-        <a class="guide-download" href="./ai-games-dec22-guide.pdf" download="12월 22일 AI 게임 대결 안내.pdf">12월 22일 AI 게임 안내 PDF 다운로드</a>
-      </aside>
       <div id="copyNoticeStatus" role="status"></div>
       <div class="scroll"><table aria-label="학년말 프로그램 일일 시간표" id="grid"></table></div>
     </div>
