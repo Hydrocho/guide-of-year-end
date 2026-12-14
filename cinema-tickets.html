@@ -22,8 +22,8 @@ button:disabled { opacity:.55; cursor:default }
 .ticket-head { display:flex; align-items:center; justify-content:space-between; gap:10px; border-bottom:1px solid #aaa; padding-bottom:7px }
 .ticket-head h2 { font:900 1.55rem/1.2 "Batang","바탕",serif; letter-spacing:-.08em }
 .ticket-head time { font:700 .85rem/1.2 Consolas,monospace; color:#444 }
-.stub { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 10px; font-size:.85rem }
-.person { font-weight:700 }
+.stub { display:flex; flex-direction:column; gap:2px; font-size:.85rem; color:#444 }
+.person { font-size:1.25rem; font-weight:800; line-height:1.25; letter-spacing:-.03em; color:var(--ink) }
 .frame { position:relative; overflow:hidden; display:grid; grid-template-columns:1fr 1.25fr; align-items:center; padding:21px 12px; border:1px solid #333; border-radius:3px; background:#f6f6f6; text-align:center }
 .frame::before,.frame::after { content:""; position:absolute; inset-inline:0; height:10px; background:#303030 repeating-linear-gradient(to right,transparent 0 5px,#fff 5px 13px,transparent 13px 20px) center / 100% 4px no-repeat }
 .frame::before { top:0 }
@@ -91,7 +91,7 @@ function showTickets() {
       ticket.querySelector('.person').textContent = '3학년 ' + group + '반 ' + number + '번';
       ticket.querySelector('.hall').textContent = firstHall ? '1관' : '6관';
       ticket.querySelector('.seat').textContent = seat;
-      ticket.querySelector('.queue').textContent = firstHall ? '영화관 매표소 앞 줄 서기 13:20까지' : '줄 서기 13:30까지 (영화관 입구 앞)';
+      ticket.querySelector('.queue').textContent = '영화관 매표소 앞 줄 서기 ' + (firstHall ? '13:20까지' : '13:30까지');
       ticket.querySelector('.showtime').textContent = firstHall ? '상영 시작 13:40' : '상영 시작 13:50';
       sheet.append(ticket);
     }
