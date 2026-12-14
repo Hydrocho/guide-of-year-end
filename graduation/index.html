@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>졸업식 구입 희망 물품</title>
-<link rel="stylesheet" href="style.css?v=2">
-<script defer src="history.js"></script><script defer src="app.js?v=2"></script>
+<link rel="stylesheet" href="style.css?v=3">
+<script defer src="history.js"></script><script defer src="app.js?v=3"></script>
 </head>
 <body>
 <main>
@@ -34,8 +34,8 @@
 <div id="actions"><button id="reload">↻ 새로고침</button><button class="primary" id="add">＋ 물품 추가</button></div></div>
 <p id="status" role="status"></p>
 <div class="scroll"><table>
-<colgroup><col width="42"><col width="84"><col width="18%"><col><col width="98"><col width="102"><col width="62"><col width="90"><col width="118"><col width="114"></colgroup>
-<thead><tr><th>#</th><th>학급</th><th>물품명</th><th>옵션 · 비고</th><th>상품 링크</th><th>단가(원)</th><th>수량</th><th>배송비(원)</th><th>합계(원)</th><th>관리</th></tr></thead>
+<colgroup><col width="42"><col width="22%"><col><col width="98"><col width="102"><col width="62"><col width="90"><col width="118"><col width="114"></colgroup>
+<thead><tr><th>#</th><th>물품명</th><th>옵션 · 비고</th><th>상품 링크</th><th>단가(원)</th><th>수량</th><th>배송비(원)</th><th>합계(원)</th><th>관리</th></tr></thead>
 <tbody></tbody></table></div>
 <div id="empty">목록을 불러오는 중입니다.</div>
 <footer>행별 합계 = 단가 × 수량 + 배송비　·　묶음 배송비는 한 물품에만 입력하세요.</footer>
@@ -44,8 +44,7 @@
 <form id="entry">
 <h2 id="title">물품 추가</h2>
 <div class="fields">
-<label>학급<input name="group" required maxlength="40" placeholder="예) 1반 또는 학년 공통" autofocus></label>
-<label class="wide">물품명<input name="name" required maxlength="200" placeholder="예) 졸업 풍선"></label>
+<label class="full">물품명<input autofocus name="name" required maxlength="200" placeholder="예) 졸업 풍선"></label>
 <label class="full">상품 링크<input name="url" type="url" maxlength="4096" placeholder="https://"></label>
 <label class="full">옵션 · 비고<input name="note" maxlength="500" placeholder="색상, 규격, 묶음 배송 등"></label>
 <label>단가(원)<input name="price" inputmode="numeric" required placeholder="0"></label>

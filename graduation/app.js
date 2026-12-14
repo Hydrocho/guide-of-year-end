@@ -1,7 +1,8 @@
 const publicKey='sb_publishable_89NqMnrNysVre943b1NDuA_8lhSksUZ';
 const $=id=>document.getElementById(id);
 const body=document.querySelector('tbody');
-const keys=['group','name','note','url','price','qty','shipping'];
+const expanded=new Set();
+const keys=['name','note','url','price','qty','shipping'];
 const format=n=>n.toLocaleString('ko-KR');
 const endpoint='https://evvdcntejoxrhtnorwhh.supabase.co';
 const dialog=$('editor'), form=$('entry');
@@ -19,7 +20,7 @@ function controls(){
   $('add').disabled=busy||!loaded;
   $('submit').disabled=$('cancel').disabled=busy;
   form.querySelectorAll('input').forEach(input=>input.readOnly=busy);
-  body.querySelectorAll('button').forEach(button=>button.disabled=busy);
+  body.querySelectorAll('td:last-child button').forEach(button=>button.disabled=busy);
 }
 function draw(){
   $('current').setAttribute('aria-pressed',!past);
@@ -33,24 +34,45 @@ function draw(){
   let subtotal=0,fees=0;
   items.forEach((item,i)=>{
     const tr=body.insertRow(),row=rows[i];
+    const id=past?'past-'+i:row.id;
     tr.insertCell().textContent=i+1;
     keys.forEach(key=>{
       const td=tr.insertCell();
-      if(key==='url'&&safeURL(item.url)){
+      td.dataset.label={note:'옵션 · 비고',url:'상품 링크',price:'단가(원)',qty:'수량',shipping:'배송비(원)'}[key]||'';
+      if(key==='name'){
+        const title=document.createElement('span');
+        title.textContent=item.name;
+        const toggle=document.createElement('button');
+        toggle.className='toggle';
+        toggle.textContent=item.name;
+        function show(open){
+          tr.classList.toggle('expanded',open);
+          toggle.setAttribute('aria-expanded',open);
+        }
+        show(expanded.has(id));
+        toggle.onclick=()=>{
+          if(expanded.has(id))expanded.delete(id);
+          else expanded.add(id);
+          show(expanded.has(id));
+        };
+        td.append(title,toggle);
+      }else if(key==='url'&&safeURL(item.url)){
         const a=document.createElement('a');
         a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';
         a.textContent=past?'쿠팡 검색 ↗':'상품 보기 ↗';td.append(a);
-      }else td.textContent=key==='url'?'—':typeof item[key]==='number'?format(item[key]):item[key];
+      }else td.textContent=key==='url'?'—':typeof item[key]==='number'?format(item[key]):item[key]||'—';
     });
     subtotal+=item.price*item.qty;fees+=item.shipping;
-    tr.insertCell().textContent=format(amount(item));
+    const total=tr.insertCell();
+    total.dataset.label='합계(원)';
+    total.textContent=format(amount(item));
     const actions=tr.insertCell();
     if(!past)for(const label of ['수정','삭제']){
       const button=document.createElement('button');
       button.textContent=label;
       button.onclick=()=>{
         if(label==='수정')openEditor(row);
-        else if(confirm(item.group+' '+item.name+' 물품을 삭제할까요?'))sync({...row,item:null});
+        else if(confirm(item.name+' 물품을 삭제할까요?'))sync({...row,item:null});
       };
       actions.append(button);
     }
@@ -79,6 +101,8 @@ function openEditor(row){
 }
 function read(){
   const item=Object.fromEntries(keys.map(k=>[k,form.elements[k].value.trim()]));
+  // Preserve legacy values required by the existing RPC without grouping purchases.
+  item.group=editing?.item?.group??'';
   for(const k of ['price','shipping','qty']){
     const s=item[k].replace(/원$/,'').replaceAll(',','').trim();
     item[k]=k==='shipping'&&!s?0:/^\d{1,9}$/.test(s)?Number(s):NaN;
@@ -96,14 +120,14 @@ form.onsubmit=e=>{
   if(busy||$('submit').disabled)return;
   const item=read();
   const warn=text=>$('warning').textContent=text;
-  if(!item.group||!item.name)return warn('학급과 물품명을 입력하세요.');
+  if(!item.name)return warn('물품명을 입력하세요.');
   if(item.url&&!safeURL(item.url))return warn('http:// 또는 https://로 시작하는 주소를 입력하세요.');
   if(!Number.isFinite(amount(item))||item.qty<1||item.qty>9999)return warn('단가와 배송비는 9자리 이내의 정수, 수량은 1~9,999개로 입력하세요.');
-  const similar=rows.find(r=>r.id!==editing.id&&normalize(r.item.group)===normalize(item.group)&&
+  const similar=rows.find(r=>r.id!==editing.id&&
     (normalize(r.item.name)===normalize(item.name)||(item.url&&r.item.url===item.url)));
   if(similar){
     if(keys.every(k=>item[k]===similar.item[k]))return warn('같은 내용의 물품이 이미 등록돼 있습니다.');
-    if(!confirm('같은 학급에 비슷한 물품이 있습니다. '+similar.item.name+' ('+similar.item.qty+'개)\n계속 저장할까요?'))return;
+    if(!confirm('비슷한 물품이 있습니다. '+similar.item.name+' ('+similar.item.qty+'개)\n계속 저장할까요?'))return;
   }
   sync({id:editing.id,version:editing.version,item});
 };

@@ -25,7 +25,7 @@ h2{font-size:20px;margin:0}
 #status.error{color:#bb332a}
 #status,footer{margin:10px 0 14px;font-size:13px}
 .scroll{overflow:auto;border:1px solid #d6deea;border-radius:12px;background:white;max-height:62vh}
-table{width:100%;min-width:1060px;table-layout:fixed;border-spacing:0;font-size:14px}
+table{width:100%;min-width:960px;table-layout:fixed;border-spacing:0;font-size:14px}
 th,td{height:46px;text-align:center;border-right:1px solid #e1e7f0;padding:0}
 th{background:#edf1f8;color:#455673;font-size:13px;position:sticky;top:0;z-index:2}
 td{border-top:1px solid #e1e7f0;overflow-wrap:anywhere}
@@ -33,8 +33,8 @@ td:first-child{color:#76859e;background:#f8faff;font-size:13px}
 td:last-child,th:last-child{border-right:none}
 input:focus{outline:2px solid #426fea;outline-offset:-2px;background:#f5f9ff}
 input::placeholder{color:#97a4b8}
-td:nth-child(n+6):nth-child(-n+9){text-align:right;font-variant-numeric:tabular-nums}
-td:nth-child(9){background:#f5f9ff;color:#2951bc;font-weight:bold;padding:0 10px}
+td:nth-child(n+5):nth-child(-n+8){text-align:right;font-variant-numeric:tabular-nums}
+td:nth-child(8){background:#f5f9ff;color:#2951bc;font-weight:bold;padding:0 10px}
 a{color:#2453cd;text-decoration:none;white-space:nowrap}
 .past :is(th,td,col):last-child{display:none}
 @media(max-width:1050px){.summary svg{display:none}.summary{justify-content:space-around}}
@@ -43,14 +43,14 @@ a{color:#2453cd;text-decoration:none;white-space:nowrap}
 #live.online{color:#067252;background:#dbf6ec}
 #live:before{content:"";display:inline-block;border-radius:50%;width:7px;height:7px;background:currentColor;margin-right:6px}
 td{padding:10px 6px}
-td:nth-child(3),td:nth-child(4){text-align:left}
+td:nth-child(2),td:nth-child(3){text-align:left}
 td button{font-size:13px;padding:5px 7px;color:#365db5}
 td button+button{margin-left:4px;color:#b33535}
 #empty{padding:48px 12px;text-align:center;background:white;border:1px solid #d6deea;border-radius:10px;color:#63718a}
 dialog{width:min(540px,94vw);border:0;border-radius:18px;padding:clamp(16px,4vw,30px);color:inherit;box-shadow:0 18px 90px #10275333}
 dialog::backdrop{background:#13274570}
 .fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 12px;margin:22px 0}
-.wide{grid-column:span 2}.full{grid-column:1/-1}
+.full{grid-column:1/-1}
 label{font-size:14px;font-weight:bold}
 input{display:block;width:100%;border:1px solid #c9d3e4;padding:10px 8px;margin-top:5px;border-radius:7px;font-size:16px;font-weight:400}
 .estimate,.buttons{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -58,4 +58,25 @@ input{display:block;width:100%;border:1px solid #c9d3e4;padding:10px 8px;margin-
 .estimate strong{font-size:21px}
 .buttons{justify-content:flex-end;margin-top:20px}
 #warning{color:#b33535;font-size:14px}
-@media(max-width:740px){td:last-child,th:last-child{position:sticky;right:0;background:#fff;box-shadow:-2px 0 4px #1327450c}th:last-child{background:#edf1f8}}
+.toggle{display:none}
+@media(max-width:1040px){
+  .scroll{max-height:none;border:none;background:transparent}
+  table,tbody,tr{display:block;min-width:0;width:100%}
+  thead,colgroup,td,td:nth-child(2)>span{display:none}
+  tr{border:1px solid #d6deea;border-radius:12px;background:white;overflow:hidden}
+  tr+tr{margin-top:8px}
+  td:nth-child(2){display:block;height:auto;border:0;padding:0}
+  .toggle{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;min-height:54px;padding:14px 18px;font-size:16px;text-align:left;color:#162641;white-space:normal;overflow-wrap:anywhere;word-break:keep-all}
+  .toggle:after{content:"";width:8px;height:8px;flex:none;border:solid #59729f;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 2px 4px 0}
+  .expanded .toggle{color:#2453cd;background:#edf3ff;border-radius:0}
+  .expanded .toggle:after{transform:rotate(225deg);margin:4px 2px 0 0}
+  tr.expanded td:nth-child(n+3){display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;height:auto;min-height:42px;border-right:none;text-align:right;font-size:15px;white-space:pre-wrap}
+  td[data-label]:before{content:attr(data-label);flex:none;color:#586982;font-size:14px;font-weight:400}
+  tr.expanded td:last-child button{flex:1;border:1px solid #d6deea;min-height:44px;font-size:15px}
+  .past tr.expanded td:last-child{display:none}
+}
+@media(max-width:400px){
+  .summary{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);overflow-wrap:anywhere}
+  .badge{flex-shrink:0}
+  h1{font-size:19px;word-break:keep-all}
+}
