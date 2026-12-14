@@ -1403,6 +1403,8 @@ function activityDownload(title,date){
  if(title.startsWith('AI 게임 대결 (')){
   const december22=date==='2026-12-22';
   file=december22?'ai-games-dec22-guide.pdf':'ai-games-guide.pdf';label='통합 설명서 PDF 다운로드';filename=december22?'12월 22일 AI 게임 대결 안내.pdf':'AI 게임 대결 통합 설명서.pdf';
+ }else if(title==='안전교육'&&date==='2026-12-15'){
+  file='cinema-safety-dec15.pdf';label='안전교육 활동지 PDF 다운로드';filename='영화관 현장체험 안전교육 활동지.pdf';
  }else if(title==='영화관 영화 감상'&&date==='2026-12-15'){
   file='cinema-seating-dec15.pdf';label='학급별 좌석 배치표 PDF 다운로드';filename='12월 15일 영화관 좌석 배치표 (최종 명단).pdf';
   additionalLink=' <a class="guide-download" href="./cinema-tickets.html" target="_blank" rel="noopener">영화표 인쇄</a>';
@@ -1419,7 +1421,7 @@ function activityDownload(title,date){
 }
 function noticeBodyHtml(text){
  let html=escapeText(text);
- for(const url of ["https://hydrocho.github.io/guide-of-year-end/cinema-seating-dec15.pdf", "https://kimju.kr/vs/", "https://hydrocho.github.io/guide-of-year-end/ai-games-dec22-guide.pdf", "https://hydrocho.github.io/guide-of-year-end/ai-games-guide.pdf", "https://hydrocho.github.io/guide-of-year-end/dance-meeting.pdf", "https://hydrocho.github.io/guide-of-year-end/graduation-meeting.pdf"]){
+ for(const url of ["https://hydrocho.github.io/guide-of-year-end/cinema-safety-dec15.pdf", "https://hydrocho.github.io/guide-of-year-end/cinema-seating-dec15.pdf", "https://kimju.kr/vs/", "https://hydrocho.github.io/guide-of-year-end/ai-games-dec22-guide.pdf", "https://hydrocho.github.io/guide-of-year-end/ai-games-guide.pdf", "https://hydrocho.github.io/guide-of-year-end/dance-meeting.pdf", "https://hydrocho.github.io/guide-of-year-end/graduation-meeting.pdf"]){
   html=html.replaceAll(url,'<a href="'+url+'">'+url+'</a>');
  }
  return html;

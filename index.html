@@ -1643,7 +1643,7 @@ const weeks = [
               "period": "4교시",
               "title": "안전교육",
               "area": "공동체 및 안전 활동",
-              "description": "(1) 5~7교시 영화관 외부 활동을 앞두고 안전 수칙을 안내합니다(이동 중 대열 유지, 도로 횡단, 공공장소 예절, 비상시 연락 방법).\n(2) 집합 시간·장소와 인원 확인 방법을 학생과 함께 확인합니다.",
+              "description": "(1) 5~7교시 영화관 외부 활동을 앞두고 안전 수칙을 안내합니다(이동 중 대열 유지, 도로 횡단, 공공장소 예절, 비상시 연락 방법).\n(2) 집합 시간·장소와 인원 확인 방법을 학생과 함께 확인합니다.\n(3) 안전교육 활동지의 괄호를 채우며 이동·입장·대피 수칙을 확인합니다.\n활동지(PDF): https://hydrocho.github.io/guide-of-year-end/cinema-safety-dec15.pdf",
               "school": "",
               "personal": "별도 준비 없음",
               "type": ""
@@ -2458,6 +2458,8 @@ function activityDownload(title,date){
  if(title.startsWith('AI 게임 대결 (')){
   const december22=date==='2026-12-22';
   file=december22?'ai-games-dec22-guide.pdf':'ai-games-guide.pdf';label='통합 설명서 PDF 다운로드';filename=december22?'12월 22일 AI 게임 대결 안내.pdf':'AI 게임 대결 통합 설명서.pdf';
+ }else if(title==='안전교육'&&date==='2026-12-15'){
+  file='cinema-safety-dec15.pdf';label='안전교육 활동지 PDF 다운로드';filename='영화관 현장체험 안전교육 활동지.pdf';
  }else if(title==='영화관 영화 감상'&&date==='2026-12-15'){
   file='cinema-seating-dec15.pdf';label='학급별 좌석 배치표 PDF 다운로드';filename='12월 15일 영화관 좌석 배치표 (최종 명단).pdf';
   additionalLink=' <a class="guide-download" href="./cinema-tickets.html" target="_blank" rel="noopener">영화표 인쇄</a>';
@@ -2474,7 +2476,7 @@ function activityDownload(title,date){
 }
 function noticeBodyHtml(text){
  let html=escapeText(text);
- for(const url of ["https://hydrocho.github.io/guide-of-year-end/cinema-seating-dec15.pdf", "https://kimju.kr/vs/", "https://hydrocho.github.io/guide-of-year-end/ai-games-dec22-guide.pdf", "https://hydrocho.github.io/guide-of-year-end/ai-games-guide.pdf", "https://hydrocho.github.io/guide-of-year-end/dance-meeting.pdf", "https://hydrocho.github.io/guide-of-year-end/graduation-meeting.pdf"]){
+ for(const url of ["https://hydrocho.github.io/guide-of-year-end/cinema-safety-dec15.pdf", "https://hydrocho.github.io/guide-of-year-end/cinema-seating-dec15.pdf", "https://kimju.kr/vs/", "https://hydrocho.github.io/guide-of-year-end/ai-games-dec22-guide.pdf", "https://hydrocho.github.io/guide-of-year-end/ai-games-guide.pdf", "https://hydrocho.github.io/guide-of-year-end/dance-meeting.pdf", "https://hydrocho.github.io/guide-of-year-end/graduation-meeting.pdf"]){
   html=html.replaceAll(url,'<a href="'+url+'">'+url+'</a>');
  }
  return html;
