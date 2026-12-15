@@ -1,8 +1,5 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const eventName = new URLSearchParams(location.search).get('event') === 'cap' ? '뚜껑던지기' : '물병세우기';
-document.title = eventName + ' 토너먼트';
-document.querySelectorAll('.event').forEach(el => el.textContent = eventName);
 const host = 'https://evvdcntejoxrhtnorwhh.supabase.co';
 const apikey = 'sb_publishable_89NqMnrNysVre943b1NDuA_8lhSksUZ';
 let room, roster, slots, results;
@@ -120,11 +117,12 @@ function render(last){
       const [x,y]=point(j), [px,py]=j<4?[450,800]:point(j>>1);
       const player=slots[j], rival=slots[j^1], winner=slots[j>>1];
       const won=player && player===winner;
-      const accent=j<4?'#ffda69':x<450?'#50e7fc':'#ff85c4';
+      const accent=j<4?'var(--gold)':x<450?'var(--blue)':'var(--teal)';
       // Finalists are stacked at center. Route the two semifinals around the trophy.
       const d=j<4?'M450 '+y+' V800':
         'M'+x+' '+y+' H'+((x+px)/2)+' V'+py+' H'+px;
-      lines.push('<path d="'+d+'" '+(won?'style="stroke:'+accent+'"':'')+'/>');
+      if(won) lines.push('<path d="'+d+'" style="stroke:'+accent+'"/>');
+      else lines.unshift('<path d="'+d+'"/>');
       const btn=document.createElement('button');
       btn.className='slot';
       btn.style.left=x/9+'%';

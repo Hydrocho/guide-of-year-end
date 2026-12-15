@@ -3,14 +3,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>미니올림픽 토너먼트</title>
-<link rel="stylesheet" href="tournament.css">
+<title>토너먼트 대진표</title>
+<link rel="stylesheet" href="tournament.css?v=2">
 <body>
 <main id="setup">
  <form id="entry">
-  <div class="eyebrow">★　 MINI OLYMPICS　 /　 03</div>
-  <h1 class="event"></h1>
-  <p>토너먼트에 참가할 학급을 선택하세요.</p>
+  <svg class="mark" viewBox="0 0 48 48" aria-hidden="true">
+   <path d="M8 9h10v30H8M18 24h12M40 9H30v30h10"/>
+   <circle cx="24" cy="24" r="5"/>
+  </svg>
+  <h1>토너먼트 대진표</h1>
+  <p>참가할 3학년 학급을 선택하세요.</p>
   <div id="classes"></div>
   <button class="primary" id="start" disabled>무작위 대진표 만들기</button>
   <div role="alert" id="error"></div>
@@ -18,7 +21,7 @@
 </main>
 <main id="arena" hidden>
  <header>
-  <div><small>MINI OLYMPICS</small><h1 class="event"></h1></div>
+  <h1>토너먼트 대진표</h1>
   <strong id="team"></strong>
   <div class="progress"><b id="count"></b><progress></progress></div>
   <button id="change">학급 변경</button>
@@ -38,5 +41,5 @@
   <button class="primary" value="ok">확인</button>
  </form>
 </dialog>
-<script src="tournament.js"></script>
+<script src="tournament.js?v=2"></script>
 </body></html>
