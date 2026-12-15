@@ -24,7 +24,7 @@ $('entry').onsubmit=async e=>{
   $('error').textContent='';
   $('start').textContent='명렬 불러오는 중…';
   try{
-    const response=await fetch(host+'/rest/v1/rpc/year_end_2026_names',{
+    const response=await fetch(host+'/rest/v1/rpc/year_end_2026_participants',{
       method:'POST',cache:'no-store',signal:AbortSignal.timeout(6000),
       headers:{apikey,'Content-Type':'application/json'},
       body:JSON.stringify({room})
@@ -32,12 +32,12 @@ $('entry').onsubmit=async e=>{
     if(!response.ok) throw new Error('Roster unavailable');
     const data=await response.json();
     if(!Array.isArray(data) || data.length<2 || data.length>32 ||
-       data.some(p=>typeof p?.name!=='string' || !p.name.trim()))
+       data.some(p=>!Number.isInteger(p?.num) || typeof p.name!=='string' || !p.name.trim()))
       throw new Error('Invalid roster');
     roster=data;
     usingNumbers=false;
   }catch{
-    roster=Array.from({length:32},(_,i)=>({name:(i+1)+'번'}));
+    roster=Array.from({length:32},(_,i)=>({num:i+1,name:(i+1)+'번'}));
     usingNumbers=true;
   }finally{
     controls.forEach(el=>el.disabled=false);
@@ -180,6 +180,27 @@ function celebrate(){
       {delay:Math.random()*700,duration:1600+Math.random()*1500}).onfinish=()=>bit.remove();
   }
 }
+$('showRoster').onclick=()=>{
+  $('rosterTitle').textContent='3학년 '+room+'반 명렬';
+  $('rosterInfo').textContent=usingNumbers
+    ? '명렬을 불러오지 못해 대진표에 사용한 번호만 표시합니다.'
+    : '참가자 '+roster.length+'명 · 출석번호순';
+  const list=$('rosterList');
+  list.replaceChildren();
+  list.style.setProperty('--rows',Math.ceil(roster.length/4));
+  list.style.setProperty('--mobile-rows',Math.ceil(roster.length/2));
+  for(const player of [...roster].sort((a,b)=>a.num-b.num)){
+    const item=document.createElement('li');
+    const number=document.createElement('span');
+    number.textContent=player.num+'번';
+    item.append(number);
+    if(!usingNumbers) item.append(player.name);
+    list.append(item);
+  }
+  $('rosterDialog').showModal();
+  $('rosterDialog').scrollTop=0;
+};
+$('rosterDialog').onclose=()=>$('rosterList').replaceChildren();
 $('reset').onclick=()=>ask('대진표를 다시 섞을까요?','현재 학급의 모든 경기 기록이 삭제되고 대진표가 무작위로 다시 배정됩니다. 되돌릴 수 없습니다.',draw,'다시 섞기');
 $('change').onclick=()=>ask('학급을 변경할까요?','현재 대진표와 모든 경기 기록이 삭제됩니다.',()=>{
   roster=slots=results=null;
@@ -222,6 +243,7 @@ function positionGuide(){
   pointTo('resetTip',$('reset'),'up');
   if(!compact){
     pointTo('changeTip',$('change'),'up');
+    pointTo('rosterTip',$('showRoster'),'up');
     if(!$('full').hidden) pointTo('fullTip',$('full'),'up');
     pointTo('cupTip',$('cup'),'left');
   }

@@ -14,7 +14,7 @@ if (bracketUrl.searchParams.has('event')) {
 </script>
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="tournament.css?v=7">
+<link rel="stylesheet" href="tournament.css?v=9">
 <body>
 <main id="setup">
  <form id="entry">
@@ -58,6 +58,7 @@ if (bracketUrl.searchParams.has('event')) {
   <div class="progress"><b id="count"></b><progress></progress></div>
   <button id="help" aria-haspopup="dialog">ⓘ 사용법</button>
   <button id="change">학급 변경</button>
+  <button id="showRoster" aria-haspopup="dialog">명렬 보기</button>
   <button id="reset">대진표 다시 섞기</button>
   <button id="full">전체 화면</button>
  </header>
@@ -67,6 +68,14 @@ if (bracketUrl.searchParams.has('event')) {
  </section></div>
  <footer role="status" id="status"></footer>
 </main>
+<dialog id="rosterDialog" aria-labelledby="rosterTitle">
+ <form method="dialog">
+  <h2 id="rosterTitle"></h2>
+  <button autofocus>닫기</button>
+ </form>
+ <p id="rosterInfo"></p>
+ <ol id="rosterList"></ol>
+</dialog>
 <dialog id="confirm">
  <form method="dialog">
   <h2></h2><p></p>
@@ -89,10 +98,11 @@ if (bracketUrl.searchParams.has('event')) {
   <div id="resetTip"><b>⚠ 대진표 다시 섞기</b>다시 섞으면 <strong>모든 경기 기록이 삭제</strong>되고<br> 대진표가 무작위로 다시 배정됩니다.</div>
   <div id="winTip"><b>이긴 학생을 클릭하세요</b>승자가 자동으로 다음 라운드에 진출합니다.<span>잘못 골랐다면 상대 학생을 클릭하세요.</span></div>
   <div id="changeTip"><b>학급 변경</b>현재 기록을 지우고 다른 반을 선택합니다.</div>
+  <div id="rosterTip"><b>명렬 보기</b>참가자를 출석번호순으로 확인합니다.</div>
   <div id="fullTip"><b>전체 화면</b>대진표를 화면 가득 펼칩니다.</div>
   <div id="cupTip"><b>최종 우승</b>결승에서 이긴 학생이 표시됩니다.</div>
  </div>
  <button id="dismiss" autofocus>아무 곳이나 클릭하면 안내가 닫힙니다</button>
 </dialog>
-<script src="tournament.js?v=8"></script>
+<script src="tournament.js?v=9"></script>
 </body></html>
