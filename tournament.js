@@ -167,7 +167,7 @@ function celebrate(){
     const bit=document.createElement('span');
     bit.className='confetti';
     bit.style.left=Math.random()*100+'%';
-    bit.style.background=['#ffda69','#50e7fc','#ff85c4','#ac87ff'][i%4];
+    bit.style.background=['#0081C8','#FCB131','#00A651','#EE334E','#1E293B'][i%5];
     document.body.append(bit);
     bit.animate([{transform:'translateY(0)'},{transform:'translateY(105vh) rotate(720deg)'}],
       {delay:Math.random()*700,duration:1600+Math.random()*1500}).onfinish=()=>bit.remove();
