@@ -1391,7 +1391,7 @@ el('dayOverview').oninput=event=>{
  changeField(overviewKey(dateAt(week,day)),event.target.value);
 };
 function activityDownload(title,date){
- if(title==='미니올림픽 (물병세우기)'||title==='미니올림픽 (뚜껑던지기)'){
+ if(title==='미니올림픽 (물병세우기)'||title==='미니올림픽 (뚜껑밀어보내기)'){
   return '<a class="guide-download" href="./tournament.html" target="_blank" rel="noopener">토너먼트 대진표 열기 ↗</a>';
  }
  if(title==='고교학점제 특강'&&date==='2026-12-15'){
