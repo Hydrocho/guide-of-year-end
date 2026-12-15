@@ -20,6 +20,9 @@ nav button{padding:12px 3px;background:none;border:none;border-radius:0;color:#6
 .summary strong{font-size:32px;color:#214fc8;line-height:1.25}
 .summary svg{position:absolute;right:3%;width:190px}
 .tools{gap:14px;margin:32px 0 8px;flex-wrap:wrap}
+.class-notice{flex:1;text-align:center;color:#c91c27;font-size:clamp(18px,2.2vw,25px);font-weight:800;word-break:keep-all;text-wrap:balance}
+#live[hidden]+.class-notice{display:none}
+@media(max-width:900px){.class-notice{flex-basis:100%;font-size:clamp(18px,5.4vw,23px);padding:5px 0}}
 h2{font-size:20px;margin:0}
 #actions{margin-left:auto;gap:7px}
 #status.error{color:#bb332a}
