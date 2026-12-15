@@ -4,6 +4,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>토너먼트 대진표 · 3학년 미니올림픽</title>
+<script>
+// Keep previously shared event links usable without reloading the bracket.
+const bracketUrl = new URL(location.href);
+if (bracketUrl.searchParams.has('event')) {
+  bracketUrl.searchParams.delete('event');
+  history.replaceState(history.state, '', bracketUrl);
+}
+</script>
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="tournament.css?v=5">
