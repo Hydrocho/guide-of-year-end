@@ -1391,6 +1391,10 @@ el('dayOverview').oninput=event=>{
  changeField(overviewKey(dateAt(week,day)),event.target.value);
 };
 function activityDownload(title,date){
+ if(title==='미니올림픽 (물병세우기)'||title==='미니올림픽 (뚜껑던지기)'){
+  const event=title.includes('물병')?'bottle':'cap';
+  return '<a class="guide-download" href="./tournament.html?event='+event+'" target="_blank" rel="noopener">토너먼트 대진표 열기 ↗</a>';
+ }
  if(title==='고교학점제 특강'&&date==='2026-12-15'){
   return '<span class="worksheet-links">'+
    '<a class="guide-download" href="./high-school-worksheet-1.pdf" download="고교학점제1 활동지.pdf">활동지 1 PDF</a>'+

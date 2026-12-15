@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>미니올림픽 토너먼트</title>
+<link rel="stylesheet" href="tournament.css">
+<body>
+<main id="setup">
+ <form id="entry">
+  <div class="eyebrow">★　 MINI OLYMPICS　 /　 03</div>
+  <h1 class="event"></h1>
+  <p>토너먼트에 참가할 학급을 선택하세요.</p>
+  <div id="classes"></div>
+  <button class="primary" id="start" disabled>무작위 대진표 만들기</button>
+  <div role="alert" id="error"></div>
+ </form>
+</main>
+<main id="arena" hidden>
+ <header>
+  <div><small>MINI OLYMPICS</small><h1 class="event"></h1></div>
+  <strong id="team"></strong>
+  <div class="progress"><b id="count"></b><progress></progress></div>
+  <button id="change">학급 변경</button>
+  <button id="reset">↻ 새로고침</button>
+  <button id="full">전체 화면</button>
+ </header>
+ <div id="viewport"><section id="board" aria-label="대진표">
+  <div id="labels"></div>
+  <div id="field"><svg preserveAspectRatio="none" viewBox="0 0 900 1600" aria-hidden="true"></svg><div id="players"></div></div>
+ </section></div>
+ <footer role="status" id="status"></footer>
+</main>
+<dialog id="confirm">
+ <form method="dialog">
+  <h2></h2><p></p>
+  <button value="cancel" autofocus>취소</button>
+  <button class="primary" value="ok">확인</button>
+ </form>
+</dialog>
+<script src="tournament.js"></script>
+</body></html>
