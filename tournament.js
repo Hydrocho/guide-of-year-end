@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const host = 'https://evvdcntejoxrhtnorwhh.supabase.co';
 const apikey = 'sb_publishable_89NqMnrNysVre943b1NDuA_8lhSksUZ';
-let room, roster, slots, results;
+let room, roster, slots, results, usingNumbers;
 for(let i=1;i<=10;i++){
   const button=document.createElement('button');
   button.type='button';
@@ -25,25 +25,28 @@ $('entry').onsubmit=async e=>{
   $('start').textContent='명렬 불러오는 중…';
   try{
     const response=await fetch(host+'/rest/v1/rpc/year_end_2026_names',{
-      method:'POST',cache:'no-store',signal:AbortSignal.timeout(15000),
+      method:'POST',cache:'no-store',signal:AbortSignal.timeout(6000),
       headers:{apikey,'Content-Type':'application/json'},
       body:JSON.stringify({room})
     });
     if(!response.ok) throw new Error('Roster unavailable');
     const data=await response.json();
-    if(data.length<2 || data.length>32 || data.some(p=>!p.name))
-      return $('error').textContent='3학년 '+room+'반 명렬을 확인하세요. 참가 인원은 2~32명이어야 합니다.';
+    if(!Array.isArray(data) || data.length<2 || data.length>32 ||
+       data.some(p=>typeof p?.name!=='string' || !p.name.trim()))
+      throw new Error('Invalid roster');
     roster=data;
-    $('team').textContent='3학년 '+room+'반 · '+data.length+'명';
-    $('setup').hidden=true;
-    $('arena').hidden=false;
-    draw();
+    usingNumbers=false;
   }catch{
-    $('error').textContent='연결을 확인하고 다시 시도해 주세요.';
+    roster=Array.from({length:32},(_,i)=>({name:(i+1)+'번'}));
+    usingNumbers=true;
   }finally{
     controls.forEach(el=>el.disabled=false);
     $('start').textContent='무작위 대진표 만들기';
   }
+  $('team').textContent='3학년 '+room+'반 · '+(usingNumbers?'출석번호 1~32번':roster.length+'명');
+  $('setup').hidden=true;
+  $('arena').hidden=false;
+  draw();
 };
 
 function shuffle(list){
@@ -154,6 +157,7 @@ function render(last){
   progress.max=roster.length-1;
   progress.value=results.size;
   let message='승자를 누르세요. 결과를 바꾸려면 상대를 누르세요. 기록은 창을 닫으면 사라집니다.';
+  if(usingNumbers) message='명렬을 불러오지 못해 출석번호로 배정했습니다. 승자의 번호를 누르세요.';
   if(slots[1]) message='🏆 '+slots[1].name+' 학생의 우승을 축하합니다!';
   else if(last){
     const next=slots.indexOf(last);
