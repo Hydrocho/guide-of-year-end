@@ -77,8 +77,9 @@ function resolve(){
     slots[i]=a===null?b:b===null?a:results.get(i);
   }
 }
-function ask(title,message,action){
+function ask(title,message,action,confirmLabel='확인'){
   const dialog=$('confirm');
+  dialog.querySelector('[value="ok"]').textContent=confirmLabel;
   dialog.querySelector('h2').textContent=title;
   dialog.querySelector('p').textContent=message;
   dialog.returnValue='';
@@ -179,7 +180,7 @@ function celebrate(){
       {delay:Math.random()*700,duration:1600+Math.random()*1500}).onfinish=()=>bit.remove();
   }
 }
-$('reset').onclick=()=>ask('대진표를 새로 만들까요?','현재 학급의 모든 경기 기록이 삭제되고 대진표가 무작위로 다시 배정됩니다. 되돌릴 수 없습니다.',draw);
+$('reset').onclick=()=>ask('대진표를 다시 섞을까요?','현재 학급의 모든 경기 기록이 삭제되고 대진표가 무작위로 다시 배정됩니다. 되돌릴 수 없습니다.',draw,'다시 섞기');
 $('change').onclick=()=>ask('학급을 변경할까요?','현재 대진표와 모든 경기 기록이 삭제됩니다.',()=>{
   roster=slots=results=null;
   $('players').replaceChildren();

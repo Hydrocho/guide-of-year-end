@@ -58,7 +58,7 @@ if (bracketUrl.searchParams.has('event')) {
   <div class="progress"><b id="count"></b><progress></progress></div>
   <button id="help" aria-haspopup="dialog">ⓘ 사용법</button>
   <button id="change">학급 변경</button>
-  <button id="reset">↻ 새로고침</button>
+  <button id="reset">대진표 다시 섞기</button>
   <button id="full">전체 화면</button>
  </header>
  <div id="viewport"><section id="board" aria-label="대진표">
@@ -86,7 +86,7 @@ if (bracketUrl.searchParams.has('event')) {
   <g id="pointers" fill="none" stroke="#ffda55" stroke-width="3"></g>
  </svg>
  <div class="tips">
-  <div id="resetTip"><b>⚠ 새로고침 주의</b>확인하면 <strong>모든 경기 기록이 삭제</strong>되고<br> 대진표가 무작위로 다시 배정됩니다.</div>
+  <div id="resetTip"><b>⚠ 대진표 다시 섞기</b>다시 섞으면 <strong>모든 경기 기록이 삭제</strong>되고<br> 대진표가 무작위로 다시 배정됩니다.</div>
   <div id="winTip"><b>이긴 학생을 클릭하세요</b>승자가 자동으로 다음 라운드에 진출합니다.<span>잘못 골랐다면 상대 학생을 클릭하세요.</span></div>
   <div id="changeTip"><b>학급 변경</b>현재 기록을 지우고 다른 반을 선택합니다.</div>
   <div id="fullTip"><b>전체 화면</b>대진표를 화면 가득 펼칩니다.</div>
@@ -94,5 +94,5 @@ if (bracketUrl.searchParams.has('event')) {
  </div>
  <button id="dismiss" autofocus>아무 곳이나 클릭하면 안내가 닫힙니다</button>
 </dialog>
-<script src="tournament.js?v=7"></script>
+<script src="tournament.js?v=8"></script>
 </body></html>
