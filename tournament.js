@@ -46,7 +46,9 @@ $('entry').onsubmit=async e=>{
   $('team').textContent='3학년 '+room+'반 · '+(usingNumbers?'출석번호 1~32번':roster.length+'명');
   $('setup').hidden=true;
   $('arena').hidden=false;
+  $('viewport').scrollTo(0,0);
   draw();
+  showGuide();
 };
 
 function shuffle(list){
@@ -186,6 +188,57 @@ $('change').onclick=()=>ask('학급을 변경할까요?','현재 대진표와 �
   $('setup').hidden=false;
 });
 $('full').hidden=!document.fullscreenEnabled;
+const guide=$('guide');
+function showGuide(){
+  $('fullTip').hidden=$('full').hidden;
+  guide.showModal();
+  guide.scrollTop=0;
+  positionGuide();
+}
+function positionGuide(){
+  if(!guide.open) return;
+  const top=document.querySelector('#arena header').getBoundingClientRect().bottom;
+  guide.style.setProperty('--top',top+'px');
+  const compact=getComputedStyle($('resetTip')).position==='static';
+  const holes=[], pointers=[];
+  function pointTo(tipId,target,side){
+    const t=target.getBoundingClientRect(), box=$(tipId).getBoundingClientRect();
+    const rect='<rect x="'+(t.left-3)+'" y="'+(t.top-3)+'" width="'+(t.width+6)+'" height="'+(t.height+6)+'" rx="10"';
+    holes.push(rect+' fill="black"/>');
+    pointers.push(rect+'/>');
+    let path;
+    if(side==='up'){
+      const x=t.left+t.width/2, y=t.bottom+10;
+      const start=Math.max(box.left+24,Math.min(box.right-24,x-24));
+      const mid=(y+box.top)/2;
+      path='M'+start+' '+box.top+' C'+start+' '+mid+' '+x+' '+mid+' '+x+' '+y;
+    }else{
+      const y=t.top+t.height/2;
+      path='M'+box.left+' '+(box.top+box.height/2)+' Q'+(box.left-18)+' '+(y-12)+' '+(t.right+10)+' '+y;
+    }
+    pointers.push('<path d="'+path+'" marker-end="url(#tip)"/>');
+  }
+  pointTo('resetTip',$('reset'),'up');
+  if(!compact){
+    pointTo('changeTip',$('change'),'up');
+    if(!$('full').hidden) pointTo('fullTip',$('full'),'up');
+    pointTo('cupTip',$('cup'),'left');
+  }
+  const winBox=$('winTip').getBoundingClientRect();
+  const players=[...document.querySelectorAll('.slot:enabled:not(.lose)')];
+  const distance=el=>Math.abs(el.getBoundingClientRect().top-winBox.top-winBox.height/2);
+  const student=players.filter(el=>{
+    const r=el.getBoundingClientRect();
+    return r.left>=0 && r.right+34<winBox.left && r.top>top && r.bottom<innerHeight-40;
+  }).sort((a,b)=>distance(a)-distance(b))[0];
+  if(student) pointTo('winTip',student,'left');
+  $('holes').innerHTML=holes.join('');
+  $('pointers').innerHTML=pointers.join('');
+}
+$('help').onclick=showGuide;
+guide.onclick=()=>guide.close();
+window.addEventListener('resize',positionGuide);
+new ResizeObserver(positionGuide).observe(document.querySelector('#arena header'));
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
 document.onfullscreenchange=()=>$('full').textContent=document.fullscreenElement?'전체 화면 종료':'전체 화면';
 window.addEventListener('beforeunload',e=>{

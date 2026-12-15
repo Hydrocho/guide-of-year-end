@@ -207,3 +207,58 @@ dialog button{min-width:94px;margin:4px}
 @media(max-width:440px){
   #classes{grid-template-columns:repeat(2,1fr)}
 }
+
+/* The transparent dialog captures the closing click, including over highlighted controls. */
+#guide{
+  position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;
+  width:100%;height:100%;max-width:none;max-height:none;background:transparent;
+  cursor:pointer;text-align:left;overflow:hidden;--top:68px;
+}
+#guide::backdrop{background:transparent}
+#arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tips>div{
+  position:absolute;background:white;color:var(--navy);border-radius:15px;
+  box-shadow:0 10px 32px #08173133;padding:1em 1.15em;
+  font-size:clamp(15px,1.24vw,23px);line-height:1.5;word-break:keep-all;
+}
+.tips b{display:block;font-size:1.18em;margin-bottom:.25em;line-height:1.3}
+#resetTip,#changeTip,#fullTip{top:calc(var(--top) + 7vh)}
+#resetTip{right:18%;width:30%;background:#ffdf69;color:#462800;border:2px solid #fff0ab}
+#resetTip strong,#resetTip b{color:#99270a}
+#resetTip b,#winTip b{font-size:1.38em}
+#changeTip{right:50%;width:21%}
+#fullTip{right:1%;width:16%}
+#winTip{top:56%;left:15%;width:29%;transform:translateY(-50%);border:2px solid #94ccff}
+#winTip b{color:#075fbb}
+#winTip span{display:block;border-top:1px solid #d5e1ed;margin-top:.6em;padding-top:.6em;color:#445774;font-size:.93em}
+#cupTip{top:56%;left:62%;width:22%;transform:translateY(-50%)}
+#dismiss{
+  position:absolute;bottom:5%;left:50%;transform:translateX(-50%);margin:0;
+  color:white;background:#102846;border:1px solid #ffffff88;border-radius:40px;
+  font-size:clamp(15px,1.2vw,22px);padding:12px 24px;white-space:nowrap;
+}
+#dismiss:focus{outline:none}
+@media(max-width:1050px){
+  header{flex-wrap:wrap;gap:6px}
+  header button{font-size:13px;padding:7px}
+}
+@media(max-width:600px){
+  header button{padding:8px 2px;white-space:nowrap;font-size:12px}
+}
+@media(max-width:999px),(max-height:619px){
+  #guide{overflow:auto}
+  .tips{
+    position:relative;margin:calc(var(--top) + 36px) auto 0;width:min(94%,520px);
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+  }
+  #guide .tips>div{position:static;transform:none;width:auto;padding:10px 12px;font-size:14px;line-height:1.4}
+  #resetTip,#winTip,#cupTip{grid-column:1/-1}
+  #resetTip br{display:none}
+  #winTip{margin-left:max(0px,calc(147px - (100vw - 100%)/2))}
+  #winTip b{font-size:1.15em}
+  #winTip span{margin-top:4px;padding-top:4px}
+  #guide #dismiss{position:relative;display:block;margin:14px auto 24px;left:auto;bottom:auto;transform:none;font-size:13px;padding:10px 16px}
+}
+@media(max-width:359px),(max-height:519px){
+  #winTip{margin-left:0}
+}
