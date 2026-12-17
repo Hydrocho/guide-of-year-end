@@ -67,3 +67,29 @@ footer{flex-wrap:wrap}
  .student button{min-height:33px;padding:2px 8px}
  .editing{gap:4px}
 }
+
+/* Group setup guide. The shared tournament stylesheet supplies the overlay and dismiss button. */
+body:has(#guide[open]){overflow:hidden}
+#guide .tips>div{font-size:clamp(15px,min(1.13vw,2.2vh),23px);line-height:1.45}
+#guide .tips b{color:#075fbb}
+#guide #shuffleTip{background:#ffdf69;color:#462800}
+#guide #shuffleTip b,#shuffleTip strong,#guide #removeTip b{color:#a22b14}
+@media(min-width:1000px) and (min-height:620px){
+ #attendanceTip,#shuffleTip,#startTip{top:var(--tip-top);width:25%}
+ #attendanceTip{left:14%}
+ #shuffleTip{left:41%}
+ #startTip{left:68%}
+ #moveTip,#removeTip{top:var(--tip-row);width:30%}
+ #moveTip{left:26%}
+ #removeTip{left:58%}
+ #guide #dismiss{bottom:3%}
+}
+@media(max-width:999px),(max-height:619px){
+ #guide{background:rgba(9,27,54,.72)}
+ #guide #arrows{display:none}
+ #guide .tips{margin:5vh auto 0}
+ #guide .tips>div{font-size:14px}
+ #moveTip,#removeTip,#startTip{grid-column:1/-1}
+ #moveTip{grid-row:1}
+ #removeTip{grid-row:2}
+}

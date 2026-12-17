@@ -95,6 +95,7 @@ for(let n=1;n<=10;n++){
   read(n);
 }
 function home(){
+  guideShown=false;
   game=roster=null;
   $('arena').hidden=$('attendance').hidden=true;
   $('setup').hidden=$('pick').hidden=false;
@@ -420,4 +421,55 @@ function render(){
     $('extra').append(row);
   });
   save();
+  $('help').hidden=playing;
+  if(!playing && !guideShown){
+    guideShown=true;
+    showGuide();
+  }
 }
+
+const guide=$('guide');
+let guideShown=false;
+function showGuide(){
+  window.scrollTo(0,0);
+  guide.showModal();
+  guide.scrollTop=0;
+  positionGuide();
+}
+function positionGuide(){
+  if(!guide.open || getComputedStyle($('arrows')).display==='none') return;
+  const top=$('action').getBoundingClientRect().bottom+Math.max(30,innerHeight*.05);
+  guide.style.setProperty('--tip-top',top+'px');
+  const bottom=Math.max(...['attendanceTip','shuffleTip','startTip'].map(id=>$(id).getBoundingClientRect().bottom));
+  guide.style.setProperty('--tip-row',Math.max(bottom+24,innerHeight*.57)+'px');
+  const holes=[],arrows=[];
+  function point(id,el,side){
+    if(!el) return;
+    const t=el.getBoundingClientRect(), box=$(id).getBoundingClientRect();
+    const rect='<rect x="'+(t.left-2)+'" y="'+(t.top-2)+'" width="'+(t.width+4)+'" height="'+(t.height+4)+'" rx="10"';
+    holes.push(rect+' fill="black"/>');
+    arrows.push(rect+'/>');
+    const x=side==='left'?t.right+9:side==='right'?t.left-9:t.left+t.width/2;
+    const y=side?t.top+t.height/2:t.bottom+10;
+    const a=side==='left'?box.left:side==='right'?box.right:Math.min(box.right-26,Math.max(box.left+26,x-28));
+    const b=side?box.top+box.height/2:box.top;
+    const mid=side?((a+x)/2+' '+b+' '+(a+x)/2+' '+y):(a+' '+(b+y)/2+' '+x+' '+(b+y)/2);
+    arrows.push('<path d="M'+a+' '+b+' C'+mid+' '+x+' '+y+'" marker-end="url(#tip)"/>');
+  }
+  point('attendanceTip',$('edit'));
+  point('shuffleTip',$('reset'));
+  point('startTip',$('action'));
+  function nearest(id,selector){
+    const box=$(id).getBoundingClientRect();
+    const distance=el=>Math.abs(el.getBoundingClientRect().top-box.top-box.height/2);
+    return [...document.querySelectorAll(selector)].sort((a,b)=>distance(a)-distance(b))[0];
+  }
+  point('moveTip',nearest('moveTip','article:nth-child(4n+1) .person'),'left');
+  point('removeTip',nearest('removeTip','article:nth-child(4n) .remove'),'right');
+  $('holes').innerHTML=holes.join('');
+  $('pointers').innerHTML=arrows.join('');
+}
+$('help').onclick=showGuide;
+guide.onclick=()=>guide.close();
+window.addEventListener('resize',positionGuide);
+new ResizeObserver(positionGuide).observe($('bar'));
