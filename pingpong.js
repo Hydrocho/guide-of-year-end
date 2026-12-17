@@ -212,6 +212,11 @@ function enableDrag(btn,i,num){
       target=document.elementFromPoint(x,y)?.closest('.person');
       if(target && Number(target.dataset.group)===i) target=null;
       target?.classList.add('swap-target');
+      if(!ghost.isConnected) return;
+      const rect=(target || btn).getBoundingClientRect();
+      ghost.style.width=rect.width+'px';
+      const left=target ? rect.left : Math.max(0,Math.min(x-rect.width/2,innerWidth-rect.width));
+      ghost.style.transform='translate('+left+'px,'+y+'px) translateY(-125%)';
     }
     function scroll(){
       if(!btn.isConnected) return finish();
@@ -248,7 +253,6 @@ function enableDrag(btn,i,num){
         btn.classList.add('dragging');
         frame=requestAnimationFrame(scroll);
       }
-      ghost.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-125%)';
       highlight();
     };
     btn.onpointerup=btn.onpointercancel=btn.onlostpointercapture=finish;
