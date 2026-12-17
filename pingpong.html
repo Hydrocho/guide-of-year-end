@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>탁구공 받기 · 조 편성 및 점수판</title>
+<link rel="stylesheet" href="tournament.css?v=9">
+<link rel="stylesheet" href="pingpong.css">
+<body>
+<main id="setup">
+ <section id="entry">
+  <div class="olympic-bar" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+  <div id="pick">
+   <svg width="120" height="68" viewBox="0 0 120 68" aria-hidden="true">
+    <path d="M3 38Q29 -14 55 55Q76 13 99 25" fill="none" stroke="#006ace" stroke-width="4" stroke-dasharray="6 4"/>
+    <path d="M32 58H78" stroke="#009773" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="99" cy="25" r="19" fill="#ff8325"/><circle cx="93" cy="19" r="5" fill="#ffe4aa"/>
+   </svg>
+   <div class="eyebrow">3학년 미니올림픽</div>
+   <h1>탁구공 받기</h1>
+   <p>학급을 선택하세요. 출석을 확인한 뒤 8개 조로 나눕니다.</p>
+   <div id="classes"></div>
+   <button class="primary" id="start" disabled>학급 명렬 불러오기</button>
+   <button id="resume" hidden></button>
+   <small>조 편성과 점수는 이 브라우저에 24시간 동안 저장됩니다.</small>
+  </div>
+  <div id="attendance" hidden>
+   <h2 id="roomTitle"></h2>
+   <p id="hint"></p>
+   <div id="names"></div>
+   <p id="summary" role="status"></p>
+   <button id="back">학급 선택</button>
+   <button class="primary" id="draw">무작위 조 편성</button>
+  </div>
+ </section>
+</main>
+<main id="arena" hidden>
+ <header>
+  <h1>탁구공 받기</h1><strong id="team"></strong>
+  <span id="saveState"></span>
+  <button id="change">학급 변경</button><button id="edit">출석 수정</button>
+  <button id="reset">다시 섞기</button><button id="erase">기록 삭제</button>
+  <button id="full">전체 화면</button>
+ </header>
+ <section id="bar"><div><h2 id="phase"></h2><div id="info" role="status"></div></div>
+ <button class="primary" id="action"></button></section>
+ <div id="cards"></div>
+ <section id="extra" hidden></section>
+ <footer><a href="pingpong-guide.pdf" target="_blank" rel="noopener">경기 설명서 PDF</a> · 연습 30분 (조별 2개) · 실전 15분 (매회 10개)</footer>
+</main>
+<dialog id="modal"><h2 id="heading"></h2><p id="message"></p><div id="options"></div>
+<form method="dialog"><button>닫기</button></form></dialog>
+<script src="pingpong.js"></script>
+</body></html>
