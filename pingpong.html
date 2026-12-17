@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex,nofollow">
 <title>탁구공 받기 · 조 편성 및 점수판</title>
 <link rel="stylesheet" href="tournament.css?v=9">
-<link rel="stylesheet" href="pingpong.css?v=3">
+<link rel="stylesheet" href="pingpong.css?v=4">
 <body>
 <main id="setup">
  <section id="entry">
@@ -18,11 +18,19 @@
    </svg>
    <div class="eyebrow">3학년 미니올림픽</div>
    <h1>탁구공 받기</h1>
-   <p>학급을 선택하세요. 명렬을 불러와 8개 조로 바로 나눕니다.</p>
+   <p>학급을 선택하세요. 출석을 확인한 뒤 8개 조로 나눕니다.</p>
    <div id="classes"></div>
    <button class="primary" id="start" disabled>학급 명렬 불러오기</button>
    <button id="resume" hidden></button>
    <small>조 편성과 점수는 이 브라우저에 24시간 동안 저장됩니다.</small>
+  </div>
+  <div id="attendance" hidden>
+   <h2 id="roomTitle"></h2>
+   <p id="hint"></p>
+   <div id="names"></div>
+   <p id="summary" role="status"></p>
+   <button id="back">학급 선택</button>
+   <button class="primary" id="draw">무작위 조 편성</button>
   </div>
  </section>
 </main>
@@ -30,7 +38,7 @@
  <header>
   <h1>탁구공 받기</h1><strong id="team"></strong>
   <span id="saveState"></span>
-  <button id="change">학급 변경</button><button id="edit">조 편성 수정</button>
+  <button id="change">학급 변경</button><button id="edit">출석 수정</button>
   <button id="restore" hidden></button><button id="reset">다시 섞기</button><button id="erase">기록 삭제</button>
   <button id="full">전체 화면</button>
  </header>
@@ -42,5 +50,5 @@
 </main>
 <dialog id="modal"><h2 id="heading"></h2><p id="message"></p><div id="options"></div>
 <form method="dialog"><button>닫기</button></form></dialog>
-<script src="pingpong.js?v=3"></script>
+<script src="pingpong.js?v=4"></script>
 </body></html>
