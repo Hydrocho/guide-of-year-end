@@ -13,6 +13,10 @@ function safeURL(url){
   if(!/^https?:\/\/[^\s]+$/i.test(url))return false;
   try{return Boolean(new URL(url).hostname)}catch{return false}
 }
+function cleanProductLink(value){
+  if(!/^https?:\/\/(?:www\.)?coupang\.com\/vp\/products\/\d+\?/i.test(value))return value;
+  return value.replace(/(?:\\+|%5c)&|&amp;|&#38;/gi,'&');
+}
 function productURL(original){
   const url=new URL(original);
   if(!/^(www\.)?coupang\.com$/.test(url.hostname)||!/^\/vp\/products\/\d+\/?$/.test(url.pathname))return original;
@@ -26,17 +30,40 @@ function productURL(original){
   }
   return compact.href.length<original.length?compact.href:original;
 }
-function showLinks(td,url){
+function showLinks(td,item){
+  const url=cleanProductLink(item.url);
   const links=document.createElement('div');
   links.className='product-links';
-  function add(href,label){
+  function add(href,label,parent=links){
     const a=document.createElement('a');
     a.href=href;a.target='_blank';a.rel='noopener noreferrer';
-    a.textContent=label;links.append(a);
+    a.textContent=label;parent.append(a);
   }
   const primary=past?url:productURL(url);
   add(primary,past?'쿠팡 검색 ↗':'상품 보기 ↗');
   if(primary!==url)add(url,'원본 링크 ↗');
+  if(!past){
+    const help=document.createElement('details');
+    const summary=document.createElement('summary');
+    summary.textContent='안 열릴 때';
+    const copy=document.createElement('button');
+    copy.type='button';
+    copy.textContent='주소 복사';
+    copy.onclick=async()=>{
+      try{
+        await navigator.clipboard.writeText(primary);
+        copy.textContent='복사 완료';
+        status('복사한 주소를 브라우저 주소창에 붙여넣으세요.');
+      }catch{
+        window.prompt('주소를 복사해 브라우저 주소창에 붙여넣으세요.',primary);
+      }
+    };
+    help.append(summary,copy);
+    if(/(^|\.)coupang\.com$/i.test(new URL(url).hostname)){
+      add('https://www.coupang.com/np/search?q='+encodeURIComponent(item.name),'쿠팡 검색 ↗',help);
+    }
+    links.append(help);
+  }
   td.append(links);
 }
 function status(text,failed=false){
@@ -86,7 +113,7 @@ function draw(){
         };
         td.append(title,toggle);
       }else if(key==='url'&&safeURL(item.url)){
-        showLinks(td,item.url);
+        showLinks(td,item);
       }else td.textContent=key==='url'?'—':typeof item[key]==='number'?format(item[key]):item[key]||'—';
     });
     subtotal+=item.price*item.qty;fees+=item.shipping;
@@ -141,6 +168,7 @@ function read(){
   const item=Object.fromEntries(keys.map(k=>[k,form.elements[k].value.trim()]));
   // Preserve legacy values required by the existing RPC without grouping purchases.
   item.group=editing?.item?.group??'';
+  item.url=cleanProductLink(item.url);
   item.submitted=editing?.item?.submitted===true;
   for(const k of ['price','shipping','qty']){
     const s=item[k].replace(/원$/,'').replaceAll(',','').trim();
