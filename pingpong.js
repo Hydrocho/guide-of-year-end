@@ -102,20 +102,29 @@ function home(){
   $('message').textContent=$('heading').textContent='';
   select(room);
 }
-async function openRoom(resume){
+function rosterNotice(resume,offline){
+  dialog(offline?'인터넷 연결이 필요합니다':'학생 명렬을 불러오지 못했습니다',
+    '학생 명렬을 불러오려면 인터넷 연결이 필요합니다. 연결을 확인한 후 다시 시도해 주세요.');
+  option('다시 시도',()=>openRoom(resume),'primary');
+  option('출석번호로 진행',()=>openRoom(resume,true));
+}
+async function openRoom(resume,useNumbers=false){
+  if(!useNumbers && !navigator.onLine) return rosterNotice(resume,true);
   const saved=resume && read(room);
   const buttons=$('pick').querySelectorAll('button');
   buttons.forEach(b=>b.disabled=true);
   $('start').textContent='명렬 불러오는 중…';
   try{
-    roster=await loadParticipants(room);
-    numbered=false;
-  }catch{
-    roster=Array.from({length:32},(_,i)=>({num:i+1,name:''}));
-    numbered=true;
+    roster=useNumbers
+      ? Array.from({length:32},(_,i)=>({num:i+1,name:''}))
+      : await loadParticipants(room);
+    numbered=useNumbers;
+  }catch(error){
+    return rosterNotice(resume,!navigator.onLine || error instanceof TypeError || error.name==='TimeoutError');
+  }finally{
+    buttons.forEach(b=>b.disabled=false);
+    $('start').textContent='학급 명렬 불러오기';
   }
-  buttons.forEach(b=>b.disabled=false);
-  $('start').textContent='학급 명렬 불러오기';
   if(saved){
     game=saved;
     render();
