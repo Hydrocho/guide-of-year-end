@@ -1419,6 +1419,7 @@ function activityDownload(title,date){
   file=title==='댄스영상 제작 회의'?'dance-meeting.pdf':'graduation-meeting.pdf';
   label='회의 기록지 PDF 다운로드';filename=title+' 기록지.pdf';
   additionalLink=' <a class="guide-download" href="./graduation-film-festival.jpg" download="졸업 영상제 규정.jpg">졸업 영상제 규정 JPG 다운로드</a>';
+  additionalLink+=' <a class="guide-download" href="./graduation-video-rules-2.pdf" download="졸업영상 규정2.pdf">졸업영상 규정2 PDF 다운로드</a>';
  }else return '';
  return '<a class="guide-download" href="./'+file+'" download="'+filename+'">'+label+'</a>'+additionalLink;
 }
