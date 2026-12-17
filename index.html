@@ -2473,6 +2473,8 @@ function activityDownload(title,date){
  if(title.startsWith('AI 게임 대결 (')){
   const december22=date==='2026-12-22';
   file=december22?'ai-games-dec22-guide.pdf':'ai-games-guide.pdf';label='통합 설명서 PDF 다운로드';filename=december22?'12월 22일 AI 게임 대결 안내.pdf':'AI 게임 대결 통합 설명서.pdf';
+ }else if(title==='미니올림픽 (탁구공받기)'){
+  file='pingpong-guide.pdf';label='탁구공 받기 설명서 PDF 다운로드';filename='미니올림픽 탁구공 받기 설명서.pdf';
  }else if(title==='안전교육'&&date==='2026-12-15'){
   file='cinema-safety-dec15.pdf';label='안전교육 활동지 PDF 다운로드';filename='영화관 현장체험 안전교육 활동지.pdf';
  }else if(title==='영화관 영화 감상'&&date==='2026-12-15'){
