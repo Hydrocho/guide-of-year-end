@@ -96,9 +96,9 @@ for(let n=1;n<=10;n++){
 }
 function home(){
   game=roster=null;
-  $('arena').hidden=$('attendance').hidden=true;
+  $('arena').hidden=true;
   $('setup').hidden=$('pick').hidden=false;
-  for(const id of ['names','cards','extra','options']) $(id).replaceChildren();
+  for(const id of ['cards','extra','options']) $(id).replaceChildren();
   $('message').textContent=$('heading').textContent='';
   select(room);
 }
@@ -128,48 +128,21 @@ async function openRoom(resume,useNumbers=false){
   if(saved){
     game=saved;
     render();
-  }else attendance();
+   }else{
+    const start=()=>draw(roster.map(p=>p.num));
+    if(read(room)) ask('조를 새로 편성할까요?',room+'반의 기존 편성과 점수가 모두 삭제됩니다.',start);
+    else start();
+  }
 }
 $('start').onclick=()=>openRoom(false);
 $('resume').onclick=()=>openRoom(true);
 $('change').onclick=home;
-$('back').onclick=()=>game?render():home();
-
-function attendance(){
-  $('setup').hidden=$('attendance').hidden=false;
-  $('arena').hidden=$('pick').hidden=true;
-  $('back').textContent=game?'돌아가기':'학급 선택';
-  $('roomTitle').textContent='3학년 '+room+'반 · 출석 확인';
-  $('hint').textContent=numbered?'명렬 조회에 실패했습니다. 실제 참가 번호만 선택하거나 학급을 다시 선택하세요.':'결석한 학생의 체크를 해제하세요.';
-  $('names').replaceChildren();
-  for(const p of roster){
-    const label=node('label'), input=node('input');
-    input.type='checkbox';
-    input.value=p.num;
-    input.checked=!game || game.groups.flat().includes(p.num);
-    label.append(input,p.num+'번 '+p.name);
-    $('names').append(label);
-  }
-  update();
-}
-function present(){return [...$('names').querySelectorAll('input:checked')].map(b=>Number(b.value))}
-function update(){
-  const n=present().length;
-  $('summary').textContent=n+'명 참가 · '+(n<8?'8개 조를 만들려면 8명 이상 필요합니다.':'8개 조 · 조별 최대 4명');
-  $('draw').disabled=n<8;
-}
-$('names').onchange=update;
 function draw(ids){
   const groups=Array.from({length:8},()=>[]);
   shuffle(ids).forEach((num,i)=>groups[i%8].push(num));
-  game={groups,scores:groups.map(()=>[null,null]),extra:[],playing:false};
+  game={groups,scores:groups.map(()=>[null,null]),extra:[],playing:false,absent:game?.absent??[]};
   render();
 }
-$('draw').onclick=()=>{
-  const apply=()=>draw(present());
-  if(game || read(room)) ask('조를 새로 편성할까요?',room+'반의 기존 편성과 점수가 모두 삭제됩니다.',apply);
-  else apply();
-};
 $('reset').onclick=()=>ask('다시 섞을까요?','현재 참가자만 다시 배정하고 점수를 초기화합니다.',()=>draw(game.groups.flat()));
 $('erase').onclick=()=>ask(room+'반 기록을 삭제할까요?','조 편성과 점수를 지우고 학급 선택 화면으로 돌아갑니다.',()=>{
   try{localStorage.removeItem(key(room));home()}catch{dialog('삭제 실패','브라우저 저장소 설정을 확인하세요.')}
@@ -179,12 +152,54 @@ $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():docum
 document.onfullscreenchange=()=>$('full').textContent=document.fullscreenElement?'전체 화면 종료':'전체 화면';
 function nameOf(num){return roster.find(p=>p.num===num)?.name || ''}
 function label(num){return num+'번 '+nameOf(num)}
+function icon(kind){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24');
+  svg.setAttribute('aria-hidden','true');
+  svg.setAttribute('class',kind);
+  const path=document.createElementNS(svg.namespaceURI,'path');
+  path.setAttribute('d',kind==='transfer'?'M3 7h18l-5-5M21 17H3l5 5':'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7');
+  svg.append(path);
+  return svg;
+}
+function member(i,num){
+  const row=node('div',null,'student');
+  const transfer=button('',()=>move(i,num));
+  transfer.title=label(num)+' 이동 또는 교환';
+  transfer.setAttribute('aria-label',transfer.title);
+  transfer.append(node('small',num+'번'),nameOf(num),icon('transfer'));
+  const remove=button('',()=>{
+    game.groups[i].splice(game.groups[i].indexOf(num),1);
+    game.absent.push(num);
+    render();
+  },'remove');
+  remove.title=label(num)+' 조에서 제외';
+  remove.setAttribute('aria-label',remove.title);
+  remove.append(icon('trash'));
+  row.append(transfer,remove);
+  return row;
+}
+$('restore').onclick=()=>{
+  dialog('제외한 학생 복귀','다시 참가할 학생을 선택하세요.');
+  for(const num of game.absent){
+    option(label(num),()=>{
+      dialog(label(num),'복귀할 조를 선택하세요.');
+      game.groups.forEach((to,i)=>{
+        option((i+1)+'조 · '+to.length+'명',()=>{
+          to.push(num);
+          game.absent.splice(game.absent.indexOf(num),1);
+          render();
+        }).disabled=to.length>=4;
+      });
+    });
+  }
+};
 function move(i,num){
   const from=game.groups[i];
   dialog(label(num)+' · '+(i+1)+'조','이동할 조를 선택하세요. 4명인 조는 학생을 맞바꿀 수 있습니다.');
   game.groups.forEach((to,j)=>{
     if(i===j) return;
-    const swap=to.length===4 || from.length===1;
+    const swap=to.length===4 || (from.length===1 && to.length>0);
     option((j+1)+'조 · '+to.length+'명'+(swap?' 교환':''),()=>{
       if(!swap){
         from.splice(from.indexOf(num),1);
@@ -246,10 +261,18 @@ function render(){
   $('arena').hidden=false;
   const {groups,playing,scores}=game;
   const {totals,done,ranks,rounds,leaders}=standings();
-  const win=leaders.length===1;
+  const win=playing && leaders.length===1;
   $('team').textContent='3학년 '+room+'반 · '+groups.flat().length+'명'+(numbered?' · 번호 모드':'');
   $('phase').textContent=!playing?'조 편성':win?'🏆 '+(leaders[0]+1)+'조 우승':leaders.length?'공동 1위 · 추가 경기':'실시간 점수판';
-  $('info').textContent=!playing?'학생 이름을 눌러 이동하거나 교환하세요.':done<16?done+' / 16회 입력 · 원하는 순서로 점수를 누르세요. 순위는 현재 합계 기준입니다.':win?'최종 순위 · 20점 만점':'아래에서 동점 조의 점수를 입력하세요. 추가 점수는 합계에 포함되지 않습니다.';
+  $('info').textContent=!playing?'':done<16?done+' / 16회 입력 · 원하는 순서로 점수를 누르세요. 순위는 현재 합계 기준입니다.':win?'최종 순위 · 20점 만점':'아래에서 동점 조의 점수를 입력하세요. 추가 점수는 합계에 포함되지 않습니다.';
+  game.absent??=roster.map(p=>p.num).filter(n=>!groups.flat().includes(n));
+  $('restore').hidden=playing || !game.absent.length;
+  $('restore').textContent='제외 학생 복귀 ('+game.absent.length+')';
+  $('action').disabled=!playing && groups.some(g=>!g.length);
+  if(!playing){
+    $('info').replaceChildren(icon('transfer'),' 이동·교환　',icon('trash'),' 결석자 제외');
+    if($('action').disabled) $('info').append(' · 모든 조에 1명 이상 배정하세요.');
+  }
   $('action').textContent=!playing?'경기 시작':win?'우승 발표':'조 편성 수정';
   $('action').onclick=()=>{
     if(win){
@@ -260,10 +283,8 @@ function render(){
       render();
     }
   };
-  $('edit').textContent=playing?'조 편성 수정':'출석 수정';
-  $('edit').hidden=playing&&!win;
+  $('edit').hidden=!win;
   $('edit').onclick=()=>{
-    if(!playing) return attendance();
     game.playing=false;
     render();
   };
@@ -273,9 +294,10 @@ function render(){
     const card=node('article',null,playing&&filled&&ranks[i]===1?'leader':'');
     const title=node('h3',(i+1)+'조');
     title.append(node('em',!playing?members.length+'명':!filled?'미입력':win&&ranks[i]===1?'🏆 우승':ranks[i]+'위'));
-    const list=node('div',null,'members');
+    const list=node('div',null,playing?'members':'members editing');
     members.forEach(num=>{
-      const item=playing?node('span'):button('',()=>move(i,num));
+      if(!playing) return list.append(member(i,num));
+      const item=node('span');
       item.append(node('small',num+'번'),nameOf(num));
       list.append(item);
     });
