@@ -6,10 +6,17 @@
 <meta name="robots" content="noindex">
 <title>졸업식 구입 희망 물품</title>
 <link rel="stylesheet" href="style.css?v=4">
-<script defer src="history.js"></script><script defer src="app.js?v=3"></script>
+<script defer src="history.js"></script><script defer src="app.js?v=5"></script>
 </head>
 <body>
-<main>
+<dialog id="gate" aria-labelledby="gateTitle">
+<form id="unlock">
+<h2 id="gateTitle">졸업식 물품 열기</h2>
+<p><label>비밀번호<input id="pass" type="password" inputmode="numeric" required autocomplete="off" autofocus></label></p>
+<p id="gateError" role="alert" style="color:#b33535"></p>
+<div class="buttons"><a href="../">안내로 돌아가기</a><button class="primary" id="enter">열기</button></div>
+</form></dialog>
+<main hidden>
 <header><span class="badge"><svg width="27" height="27" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 12L16 5L30 12L16 19Z M7 15V23Q16 29 25 23V15 M30 12V22"/></svg></span>
 <h1>졸업식 구입 희망 물품</h1></header>
 <nav><button id="current" aria-pressed="true">올해 희망 목록</button><button id="past" aria-pressed="false">작년 구매 내역</button></nav>

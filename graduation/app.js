@@ -8,7 +8,7 @@ const endpoint='https://evvdcntejoxrhtnorwhh.supabase.co';
 const dialog=$('editor'), form=$('entry');
 const amount=i=>i.price*i.qty+i.shipping;
 let rows=[],past=false,loaded=false,busy=false,editing=null,refreshPending=false;
-let pending=[],message='목록을 불러오는 중입니다.',error=false;
+let sheetPassword='',message='목록을 불러오는 중입니다.',error=false;
 const safeURL=url=>/^https?:\/\/[^\s]+$/i.test(url)&&URL.canParse(url);
 function status(text,failed=false){
   message=text;error=failed;
@@ -145,18 +145,21 @@ function merge(row){
   }
   return true;
 }
+async function requestSheet(password,changes=[],changed_id=null){
+  const response=await fetch(endpoint+'/rest/v1/rpc/graduation_access',{
+    method:'POST',headers:{apikey:publicKey,'Content-Type':'application/json'},
+    body:JSON.stringify({access_password:password,changes,changed_id}),signal:AbortSignal.timeout(15000)
+  });
+  const data=await response.json();
+  if(!response.ok)throw Error(data.message);
+  return data;
+}
 async function sync(change){
   if(busy){if(!change)refreshPending=true;return}
   busy=true;controls();
   status(change?'저장 중…':'불러오는 중…');
   try{
-    const response=await fetch(endpoint+'/rest/v1/rpc/graduation_sheet',{
-      method:'POST',headers:{apikey:publicKey,'Content-Type':'application/json'},
-      body:JSON.stringify({changes:change?[change]:[]}),signal:AbortSignal.timeout(15000)
-    });
-    const data=await response.json();
-    if(!response.ok)throw Error(data.message);
-    rows=data;loaded=true;
+    rows=await requestSheet(sheetPassword,change?[change]:[]);
     if(change&&dialog.open)dialog.close();
     status(change?(change.item?'저장했습니다.':'삭제했습니다.'):'최신 목록을 불러왔습니다.');
   }catch(e){
@@ -169,10 +172,9 @@ async function sync(change){
     status(reason,true);
     if(e.message==='row_conflict'||e.message==='duplicate_item')refreshPending=true;
   }finally{
-    // Apply events received while a snapshot was in flight, in commit order.
-    if(loaded)pending.forEach(merge);
-    pending=[];busy=false;draw();
+    busy=false;draw();
     if(refreshPending){refreshPending=false;sync()}
+    else if(notices.size)onNotice();
   }
 }
 $('add').onclick=()=>openEditor();
@@ -183,25 +185,62 @@ function live(connected){
   $('live').classList.toggle('online',connected);
   $('live').textContent=connected?'실시간 연결됨':'수동 새로고침';
 }
+// Serialize row reads so updates arriving during a save cannot overwrite its snapshot.
+const notices=new Set();
+let reading=false;
+async function onNotice(id){
+  if(id)notices.add(id);
+  if(reading||busy)return;
+  reading=true;
+  try{
+    while(notices.size&&!busy){
+      const next=notices.values().next().value;
+      notices.delete(next);
+      const row=await requestSheet(sheetPassword,[],next);
+      if(busy){notices.add(next);break}
+      if(row&&merge(row)){
+        status('목록에 새 변경 사항을 반영했습니다.');draw();
+      }
+    }
+  }catch{
+    notices.clear();sync();
+  }finally{reading=false}
+}
 function subscribe(){
   const client=window.supabase.createClient(endpoint,publicKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
   client.channel('graduation-sheet').on('postgres_changes',
-    {event:'*',schema:'public',table:'graduation_wishlist'},event=>{
-      // The save function marks deletions with a null item.
-      if(event.eventType==='DELETE'){sync();return}
-      if(busy){pending.push(event.new);return}
-      if(!loaded){sync();return}
-      if(merge(event.new)){
-        status('목록에 새 변경 사항을 반영했습니다.');draw();
-      }
-    }).subscribe(state=>{
+    {event:'*',schema:'public',table:'graduation_notice'},event=>onNotice(event.new.changed_id)).subscribe(state=>{
       live(state==='SUBSCRIBED');
       if(state==='SUBSCRIBED')sync();
     });
 }
-draw();sync();
-const sdk=document.createElement('script');
-sdk.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
-sdk.onload=()=>{try{subscribe()}catch{live(false)}};
-sdk.onerror=()=>live(false);
-document.head.append(sdk);
+function startLive(){
+  const sdk=document.createElement('script');
+  sdk.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+  sdk.onload=()=>{try{subscribe()}catch{live(false)}};
+  sdk.onerror=()=>live(false);
+  document.head.append(sdk);
+}
+async function unlockSheet(password){
+  if(loaded||$('enter').disabled)return;
+  $('enter').disabled=true;
+  $('gateError').textContent='확인 중…';
+  try{
+    rows=await requestSheet(password);
+    sheetPassword=password;
+    loaded=true;
+    $('pass').value='';
+    $('gate').close();
+    document.querySelector('main').hidden=false;
+    status('최신 목록을 불러왔습니다.');
+    draw();startLive();
+  }catch(e){
+    $('gateError').textContent=e.message==='invalid_password'?'비밀번호가 틀렸습니다.':'연결을 확인하고 다시 시도하세요.';
+    if(!$('gate').open)$('gate').showModal();
+    $('pass').focus();$('pass').select();
+  }finally{$('enter').disabled=false}
+}
+$('unlock').onsubmit=e=>{e.preventDefault();unlockSheet($('pass').value)};
+$('gate').oncancel=e=>e.preventDefault();
+$('gate').showModal();
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});

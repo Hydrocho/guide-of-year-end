@@ -62,6 +62,8 @@ body {
   border-bottom: 1px solid #cbd5e1;
   margin-bottom: 12px;
 }
+#graduation iframe { width:100%; height:calc(100dvh - 116px); min-height:480px; border:0; display:block; }
+.view-toolbar:has(#graduation-tab[aria-selected="true"]) .save-controls { display:none; }
 .view-toolbar .save-controls { margin: 0 0 4px auto; }
 .view-tabs {
   display: flex;
@@ -855,6 +857,10 @@ textarea[data-field]:focus-visible {
       <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 3h16v12l-6 6H4z M14 21v-6h6 M7 8h10 M7 12h7"/></svg>
       메모
     </button>
+    <button type="button" class="view-tab" role="tab" id="graduation-tab" aria-controls="graduation" aria-selected="false" tabindex="-1">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M1 9l11-5 11 5-11 5zM5 11v6q7 5 14 0v-6M23 9v8"/></svg>
+      졸업식 물품
+    </button>
   </div>
 
         <div class="save-controls">
@@ -1240,6 +1246,7 @@ textarea[data-field]:focus-visible {
   <div role="tabpanel" id="memo" aria-labelledby="memo-tab" hidden>
     <textarea id="memoText" aria-label="공유 메모" placeholder="메모를 입력하세요." maxlength="16000"></textarea>
   </div>
+  <div role="tabpanel" id="graduation" aria-labelledby="graduation-tab" hidden></div>
 </main>
 <section id="weeklyPrintSheet" aria-label="인쇄용 주간 시간표">
   <header><h1>3학년 특별 프로그램</h1><p id="printWeekRange"></p></header>
@@ -1249,6 +1256,7 @@ textarea[data-field]:focus-visible {
 <script>
 const viewTabs = Array.from(document.querySelectorAll('.view-tab'));
 function selectView(selected) {
+  if(selected.id!=='graduation-tab')document.getElementById('graduation').replaceChildren();
   for (const tab of viewTabs) {
     const active = tab === selected;
     tab.setAttribute('aria-selected', String(active));
@@ -1293,6 +1301,16 @@ document.getElementById('accessForm').onsubmit=async event=>{
     accessPassword.focus();
     accessPassword.select();
     return;
+  }
+  if(tab.id==='graduation-tab'){
+    const frame=document.createElement('iframe');
+    frame.title='졸업식 구입 희망 물품';
+    const password=accessPassword.value;
+    frame.src='graduation/index.html?v=5';
+    frame.addEventListener('load',()=>{
+      if(frame.isConnected)frame.contentWindow.unlockSheet?.(password);
+    },{once:true});
+    document.getElementById('graduation').replaceChildren(frame);
   }
   accessDialog.close();
   selectView(tab);
