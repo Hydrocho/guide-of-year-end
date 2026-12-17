@@ -205,18 +205,17 @@ function enableDrag(btn,i,num){
   btn.onpointerdown=start=>{
     if(!start.isPrimary || start.button!==0) return;
     dragged=false;
+    const rect=btn.getBoundingClientRect();
+    const grabX=start.clientX-rect.left;
     btn.setPointerCapture(start.pointerId);
     let ghost,target,frame,x,y;
     function highlight(){
+      const hit=document.elementFromPoint(x,y)?.closest('.person');
+      const next=hit && Number(hit.dataset.group)!==i ? hit : null;
+      if(next===target) return;
       target?.classList.remove('swap-target');
-      target=document.elementFromPoint(x,y)?.closest('.person');
-      if(target && Number(target.dataset.group)===i) target=null;
+      target=next;
       target?.classList.add('swap-target');
-      if(!ghost.isConnected) return;
-      const rect=(target || btn).getBoundingClientRect();
-      ghost.style.width=rect.width+'px';
-      const left=target ? rect.left : Math.max(0,Math.min(x-rect.width/2,innerWidth-rect.width));
-      ghost.style.transform='translate('+left+'px,'+y+'px) translateY(-125%)';
     }
     function scroll(){
       if(!btn.isConnected) return finish();
@@ -249,10 +248,12 @@ function enableDrag(btn,i,num){
         if(Math.hypot(x-start.clientX,y-start.clientY)<6) return;
         dragged=true;
         ghost=node('div',label(num),'drag-name');
+        ghost.style.width=rect.width+'px';
         document.body.append(ghost);
         btn.classList.add('dragging');
         frame=requestAnimationFrame(scroll);
       }
+      ghost.style.transform='translate('+(x-grabX)+'px,'+y+'px) translateY(-125%)';
       highlight();
     };
     btn.onpointerup=btn.onpointercancel=btn.onlostpointercapture=finish;

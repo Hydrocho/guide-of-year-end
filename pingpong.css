@@ -54,7 +54,8 @@ footer{flex-wrap:wrap}
 .editing{grid-template-columns:1fr;gap:5px;margin-bottom:auto}
 .editing .student{padding:0;gap:6px}
 .student button{display:flex;align-items:center;justify-content:center;gap:7px;padding:3px 8px;min-height:clamp(35px,5.2vh,56px)}
-.student button:first-child{flex:1;justify-content:start;min-width:0}
+.student button.person{position:relative;flex:1;justify-content:center;min-width:0;padding-inline:1.55em}
+.person .transfer{position:absolute;right:8px}
 .student .remove{border-color:#f6cfc9;background:#fff7f6}
 .student .remove:hover{background:#ffe0dc;border-color:#c33121}
 .transfer,.trash{width:1.08em;height:1.08em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
