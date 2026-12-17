@@ -83,3 +83,15 @@ input{display:block;width:100%;border:1px solid #c9d3e4;padding:10px 8px;margin-
   .badge{flex-shrink:0}
   h1{font-size:19px;word-break:keep-all}
 }
+.product-links{display:grid;gap:4px;justify-items:center}
+.product-links a+a{font-size:12px;color:#516381;text-decoration:underline}
+.past .submission{display:none}
+.submission input[type=checkbox]{width:21px;height:21px;margin:0 auto;accent-color:#2759d7;cursor:pointer;padding:0}
+.submission input:disabled{cursor:wait}
+td.submission:has(:checked){background:#edf4ff}
+@media(max-width:1040px){
+  tr.expanded td.submission input{width:25px;height:25px;margin:0}
+  .past tr.expanded td.submission{display:none}
+  .product-links{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:flex-end}
+  .product-links a{padding:6px 0}
+}

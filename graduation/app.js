@@ -8,8 +8,37 @@ const endpoint='https://evvdcntejoxrhtnorwhh.supabase.co';
 const dialog=$('editor'), form=$('entry');
 const amount=i=>i.price*i.qty+i.shipping;
 let rows=[],past=false,loaded=false,busy=false,editing=null,refreshPending=false;
-let sheetPassword='',message='목록을 불러오는 중입니다.',error=false;
-const safeURL=url=>/^https?:\/\/[^\s]+$/i.test(url)&&URL.canParse(url);
+let message='목록을 불러오는 중입니다.',error=false;
+function safeURL(url){
+  if(!/^https?:\/\/[^\s]+$/i.test(url))return false;
+  try{return Boolean(new URL(url).hostname)}catch{return false}
+}
+function productURL(original){
+  const url=new URL(original);
+  if(!/^(www\.)?coupang\.com$/.test(url.hostname)||!/^\/vp\/products\/\d+\/?$/.test(url.pathname))return original;
+  const compact=new URL(url.pathname,'https://www.coupang.com');
+  for(const key of ['itemId','vendorItemId']){
+    const value=url.searchParams.get(key);
+    if(value!==null){
+      if(!/^\d+$/.test(value))return original;
+      compact.searchParams.set(key,value);
+    }
+  }
+  return compact.href.length<original.length?compact.href:original;
+}
+function showLinks(td,url){
+  const links=document.createElement('div');
+  links.className='product-links';
+  function add(href,label){
+    const a=document.createElement('a');
+    a.href=href;a.target='_blank';a.rel='noopener noreferrer';
+    a.textContent=label;links.append(a);
+  }
+  const primary=past?url:productURL(url);
+  add(primary,past?'쿠팡 검색 ↗':'상품 보기 ↗');
+  if(primary!==url)add(url,'원본 링크 ↗');
+  td.append(links);
+}
 function status(text,failed=false){
   message=text;error=failed;
   $('status').textContent=past?'작년 예산표 기준입니다. 쿠팡 검색 결과에서 현재 가격과 옵션을 확인하세요.':text;
@@ -20,7 +49,7 @@ function controls(){
   $('add').disabled=busy||!loaded;
   $('submit').disabled=$('cancel').disabled=busy;
   form.querySelectorAll('input').forEach(input=>input.readOnly=busy);
-  body.querySelectorAll('td:last-child button').forEach(button=>button.disabled=busy);
+  body.querySelectorAll('td:last-child button,.submission input').forEach(control=>control.disabled=busy);
 }
 function draw(){
   $('current').setAttribute('aria-pressed',!past);
@@ -57,15 +86,24 @@ function draw(){
         };
         td.append(title,toggle);
       }else if(key==='url'&&safeURL(item.url)){
-        const a=document.createElement('a');
-        a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';
-        a.textContent=past?'쿠팡 검색 ↗':'상품 보기 ↗';td.append(a);
+        showLinks(td,item.url);
       }else td.textContent=key==='url'?'—':typeof item[key]==='number'?format(item[key]):item[key]||'—';
     });
     subtotal+=item.price*item.qty;fees+=item.shipping;
     const total=tr.insertCell();
     total.dataset.label='합계(원)';
     total.textContent=format(amount(item));
+    const submission=tr.insertCell();
+    submission.className='submission';
+    submission.dataset.label='품의 상신';
+    if(!past){
+      const check=document.createElement('input');
+      check.type='checkbox';
+      check.checked=item.submitted===true;
+      check.setAttribute('aria-label',item.name+' 품의 상신');
+      check.onchange=()=>sync({id:row.id,version:row.version,item:{...item,submitted:check.checked}});
+      submission.append(check);
+    }
     const actions=tr.insertCell();
     if(!past)for(const label of ['수정','삭제']){
       const button=document.createElement('button');
@@ -103,6 +141,7 @@ function read(){
   const item=Object.fromEntries(keys.map(k=>[k,form.elements[k].value.trim()]));
   // Preserve legacy values required by the existing RPC without grouping purchases.
   item.group=editing?.item?.group??'';
+  item.submitted=editing?.item?.submitted===true;
   for(const k of ['price','shipping','qty']){
     const s=item[k].replace(/원$/,'').replaceAll(',','').trim();
     item[k]=k==='shipping'&&!s?0:/^\d{1,9}$/.test(s)?Number(s):NaN;
@@ -121,6 +160,7 @@ form.onsubmit=e=>{
   const item=read();
   const warn=text=>$('warning').textContent=text;
   if(!item.name)return warn('물품명을 입력하세요.');
+  if([...item.url].length>65536)return warn('상품 링크는 65,536자까지 저장할 수 있습니다. 단축 링크를 사용해 주세요.');
   if(item.url&&!safeURL(item.url))return warn('http:// 또는 https://로 시작하는 주소를 입력하세요.');
   if(!Number.isFinite(amount(item))||item.qty<1||item.qty>9999)return warn('단가와 배송비는 9자리 이내의 정수, 수량은 1~9,999개로 입력하세요.');
   const similar=rows.find(r=>r.id!==editing.id&&
@@ -145,10 +185,10 @@ function merge(row){
   }
   return true;
 }
-async function requestSheet(password,changes=[],changed_id=null){
-  const response=await fetch(endpoint+'/rest/v1/rpc/graduation_access',{
+async function requestSheet(changes=[],changed_id=null){
+  const response=await fetch(endpoint+'/rest/v1/rpc/graduation_public_sheet',{
     method:'POST',headers:{apikey:publicKey,'Content-Type':'application/json'},
-    body:JSON.stringify({access_password:password,changes,changed_id}),signal:AbortSignal.timeout(15000)
+    body:JSON.stringify({changes,changed_id}),signal:AbortSignal.timeout(15000)
   });
   const data=await response.json();
   if(!response.ok)throw Error(data.message);
@@ -159,7 +199,8 @@ async function sync(change){
   busy=true;controls();
   status(change?'저장 중…':'불러오는 중…');
   try{
-    rows=await requestSheet(sheetPassword,change?[change]:[]);
+    rows=await requestSheet(change?[change]:[]);
+    loaded=true;
     if(change&&dialog.open)dialog.close();
     status(change?(change.item?'저장했습니다.':'삭제했습니다.'):'최신 목록을 불러왔습니다.');
   }catch(e){
@@ -196,7 +237,7 @@ async function onNotice(id){
     while(notices.size&&!busy){
       const next=notices.values().next().value;
       notices.delete(next);
-      const row=await requestSheet(sheetPassword,[],next);
+      const row=await requestSheet([],next);
       if(busy){notices.add(next);break}
       if(row&&merge(row)){
         status('목록에 새 변경 사항을 반영했습니다.');draw();
@@ -221,26 +262,6 @@ function startLive(){
   sdk.onerror=()=>live(false);
   document.head.append(sdk);
 }
-async function unlockSheet(password){
-  if(loaded||$('enter').disabled)return;
-  $('enter').disabled=true;
-  $('gateError').textContent='확인 중…';
-  try{
-    rows=await requestSheet(password);
-    sheetPassword=password;
-    loaded=true;
-    $('pass').value='';
-    $('gate').close();
-    document.querySelector('main').hidden=false;
-    status('최신 목록을 불러왔습니다.');
-    draw();startLive();
-  }catch(e){
-    $('gateError').textContent=e.message==='invalid_password'?'비밀번호가 틀렸습니다.':'연결을 확인하고 다시 시도하세요.';
-    if(!$('gate').open)$('gate').showModal();
-    $('pass').focus();$('pass').select();
-  }finally{$('enter').disabled=false}
-}
-$('unlock').onsubmit=e=>{e.preventDefault();unlockSheet($('pass').value)};
-$('gate').oncancel=e=>e.preventDefault();
-$('gate').showModal();
-window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+draw();
+sync();
+startLive();
