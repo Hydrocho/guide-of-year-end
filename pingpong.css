@@ -22,7 +22,10 @@ article h3{margin:0;display:flex;align-items:center;justify-content:space-betwee
 article em{font-style:normal;font-size:.69em;color:#52637a}
 .members{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .members>*{font-size:clamp(16px,1.48vw,28px);font-weight:700;display:flex;align-items:center;gap:4px;justify-content:center;padding:9px 2px;overflow-wrap:anywhere}
-.members small{font-size:.66em;color:#576c84}
+.student .person{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.student .person.dragging{cursor:grabbing;opacity:.5}
+.student .person.swap-target{background:#d7fae8;border-color:#008353;box-shadow:0 0 0 2px #008353}
+.drag-name{position:fixed;left:0;top:0;z-index:100;pointer-events:none;background:#075dc5;color:white;font-size:20px;font-weight:700;padding:8px 16px;border-radius:10px;box-shadow:0 4px 12px #17386233}
 .scores{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:6px;text-align:center}
 .scores button,.total{background:#eef5ff;color:#0056ad;padding:5px;border-radius:10px;display:grid;place-items:center;font-size:clamp(22px,2.2vw,44px);font-weight:800}
 .scores small{font-size:14px}

@@ -177,8 +177,7 @@ $('erase').onclick=()=>ask(room+'반 기록을 삭제할까요?','조 편성과 
 $('full').hidden=!document.fullscreenEnabled;
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
 document.onfullscreenchange=()=>$('full').textContent=document.fullscreenElement?'전체 화면 종료':'전체 화면';
-function nameOf(num){return roster.find(p=>p.num===num)?.name || ''}
-function label(num){return num+'번 '+nameOf(num)}
+function label(num){return roster.find(p=>p.num===num)?.name || num+'번'}
 function icon(kind){
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('viewBox','0 0 24 24');
@@ -189,12 +188,79 @@ function icon(kind){
   svg.append(path);
   return svg;
 }
+function exchange(i,num,j,other){
+  const a=game.groups[i], b=game.groups[j];
+  const x=a.indexOf(num), y=b.indexOf(other);
+  if(i===j || x<0 || y<0) return;
+  a[x]=other;
+  b[y]=num;
+  render();
+}
+function enableDrag(btn,i,num){
+  btn.className='person';
+  btn.dataset.group=i;
+  btn.dataset.student=num;
+  let dragged=false;
+  btn.onclick=e=>{if(!dragged || !e.detail) move(i,num)};
+  btn.onpointerdown=start=>{
+    if(!start.isPrimary || start.button!==0) return;
+    dragged=false;
+    btn.setPointerCapture(start.pointerId);
+    let ghost,target,frame,x,y;
+    function highlight(){
+      target?.classList.remove('swap-target');
+      target=document.elementFromPoint(x,y)?.closest('.person');
+      if(target && Number(target.dataset.group)===i) target=null;
+      target?.classList.add('swap-target');
+    }
+    function scroll(){
+      if(!btn.isConnected) return finish();
+      const dy=y<48?-10:y>innerHeight-48?10:0;
+      if(dy){
+        window.scrollBy(0,dy);
+        highlight();
+      }
+      frame=requestAnimationFrame(scroll);
+    }
+    function finish(e){
+      cancelAnimationFrame(frame);
+      btn.onpointermove=btn.onpointerup=btn.onpointercancel=btn.onlostpointercapture=null;
+      ghost?.remove();
+      btn.classList.remove('dragging');
+      target?.classList.remove('swap-target');
+      if(dragged && e?.type==='pointerup'){
+        x=e.clientX;
+        y=e.clientY;
+        highlight();
+        target?.classList.remove('swap-target');
+        if(target) exchange(i,num,Number(target.dataset.group),Number(target.dataset.student));
+      }
+    }
+    btn.onpointermove=e=>{
+      if(e.pointerId!==start.pointerId) return;
+      x=e.clientX;
+      y=e.clientY;
+      if(!dragged){
+        if(Math.hypot(x-start.clientX,y-start.clientY)<6) return;
+        dragged=true;
+        ghost=node('div',label(num),'drag-name');
+        document.body.append(ghost);
+        btn.classList.add('dragging');
+        frame=requestAnimationFrame(scroll);
+      }
+      ghost.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-125%)';
+      highlight();
+    };
+    btn.onpointerup=btn.onpointercancel=btn.onlostpointercapture=finish;
+  };
+}
 function member(i,num){
   const row=node('div',null,'student');
-  const transfer=button('',()=>move(i,num));
+  const transfer=node('button');
+  enableDrag(transfer,i,num);
   transfer.title=label(num)+' 이동 또는 교환';
   transfer.setAttribute('aria-label',transfer.title);
-  transfer.append(node('small',num+'번'),nameOf(num),icon('transfer'));
+  transfer.append(label(num),icon('transfer'));
   const remove=button('',()=>{
     game.groups[i].splice(game.groups[i].indexOf(num),1);
     game.absent.push(num);
@@ -235,11 +301,7 @@ function move(i,num){
         return;
       }
       dialog((j+1)+'조와 교환',label(num)+' 학생과 자리를 바꿀 학생을 선택하세요.');
-      to.forEach((other,k)=>option(label(other),()=>{
-        from[from.indexOf(num)]=other;
-        to[k]=num;
-        render();
-      }));
+      to.forEach(other=>option(label(other),()=>exchange(i,num,j,other)));
     });
   });
 }
@@ -297,7 +359,7 @@ function render(){
   $('restore').textContent='제외 학생 복귀 ('+game.absent.length+')';
   $('action').disabled=!playing && groups.some(g=>!g.length);
   if(!playing){
-    $('info').replaceChildren(icon('transfer'),' 이동·교환　',icon('trash'),' 결석자 제외');
+    $('info').replaceChildren('다른 조 학생 이름 위로 드래그하면 서로 자리가 바뀝니다.　',icon('transfer'),' 이동·교환　',icon('trash'),' 결석자 제외');
     if($('action').disabled) $('info').append(' · 모든 조에 1명 이상 배정하세요.');
   }
   $('action').textContent=!playing?'경기 시작':win?'우승 발표':'조 편성 수정';
@@ -326,9 +388,7 @@ function render(){
     const list=node('div',null,playing?'members':'members editing');
     members.forEach(num=>{
       if(!playing) return list.append(member(i,num));
-      const item=node('span');
-      item.append(node('small',num+'번'),nameOf(num));
-      list.append(item);
+      list.append(node('span',label(num)));
     });
     card.append(title,list);
     if(playing){
