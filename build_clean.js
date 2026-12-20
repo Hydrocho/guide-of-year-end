@@ -1418,6 +1418,9 @@ function activityDownload(title,date){
  if(title.startsWith('AI 게임 대결 (')){
   const december22=date==='2026-12-22';
   file=december22?'ai-games-dec22-guide.pdf':'ai-games-guide.pdf';label='통합 설명서 PDF 다운로드';filename=december22?'12월 22일 AI 게임 대결 안내.pdf':'AI 게임 대결 통합 설명서.pdf';
+ }else if(title==='미니올림픽 (탁구공받기)'){
+  additionalLink=' <a class="guide-download" href="./pingpong.html" target="_blank" rel="noopener">조 편성 · 점수판 열기 ↗</a>';
+  file='pingpong-guide.pdf';label='탁구공 받기 설명서 PDF 다운로드';filename='미니올림픽 탁구공 받기 설명서.pdf';
  }else if(title==='안전교육'&&date==='2026-12-15'){
   file='cinema-safety-dec15.pdf';label='안전교육 활동지 PDF 다운로드';filename='영화관 현장체험 안전교육 활동지.pdf';
  }else if(title==='영화관 영화 감상'&&date==='2026-12-15'){
@@ -1669,7 +1672,7 @@ document.querySelectorAll('#prizes table').forEach((table,t)=>{
    const prefix='prize/'+t+'/';
    const ids=Object.keys(state).filter(key=>key.startsWith(prefix)&&key.endsWith('/row'))
     .map(key=>key.split('/')[2]).filter(id=>/^n[0-9a-f]{20}$/.test(id)).sort();
-   ids.forEach(id=>append(id));
+   ids.forEach(id=>{if(!entries.has(id))append(id)});
   },
   refresh(){
    for(const id of orderedIds(currentValue(orderKey)))body.append(entries.get(id).row);
@@ -1683,7 +1686,7 @@ document.querySelectorAll('#prizes table').forEach((table,t)=>{
 });
 const olympicRules=${JSON.stringify(olympicRules)};
 function ruleBody(rule){
- const shared=rule.teamDuel
+ const shared=rule.id==='bounce'?'':rule.teamDuel
   ? '<h3>반 편성 및 이동</h3><p>당일 출석 인원을 반으로 나눠 절반은 자기 반에 남고 절반은 대결 반으로 이동합니다. 인원이 부족한 반은 부족한 수만큼 재참여할 학생을 정합니다. 재참여 학생은 첫 대결 뒤 맨 뒤에 서며, 한 사람당 최대 두 번 참여합니다.</p>'
   : '<section><h3>공통 운영 순서와 기록 인정 기준</h3><ol><li>조를 편성하고 같은 도구와 규칙으로 20분간 연습합니다.</li><li>조별 예선에서 대표를 선발합니다. 개인 종목은 조마다 1명을 뽑습니다.</li><li>대표들이 학급 결선(10분)에 참여합니다. 예선은 대표 선발용이며 최종 기록은 결선에서 정합니다.</li><li>기록 인증(10분) 동안 학급 최고 기록과 영상을 함께 제출합니다.</li><li>10개 학급의 기록을 비교해 종목별로 시상합니다.'+(rule.awardMinutes?' 시상 시간은 5분입니다.':'')+'</li></ol><p>결선은 시작부터 끝까지 편집 없이 촬영합니다. 규칙을 위반하거나 성공 여부와 최종 기록이 영상으로 확인되지 않으면 공식 기록으로 인정하지 않습니다. 인증 영상을 기한 내 올리지 않으면 기권입니다.</p></section>';
  return '<p class="rules-goal">'+rule.goal+'</p><dl>'+rule.facts.map(([key,value])=>'<dt>'+key+'</dt><dd>'+value+'</dd>').join('')+'</dl>'
@@ -1872,6 +1875,38 @@ function applySnapshot(snapshot){
   if(!Object.hasOwn(state,key))baseline.set(key,groupText(parts,baseline));
  }
 }
+// A stale submission must be reviewed against the current revision before another write.
+let needsRevisionCheck=false;
+async function reviewRevision(){
+ needsRevisionCheck=true;
+ const latest=await dbRpc('read',{});
+ if(!validSnapshot(latest)||latest.version<=dbVersion)throw Error('Latest revision unavailable');
+ cacheSnapshot(latest);
+ const conflicts=[];
+ for(const [key,value] of pending){
+  if(latest.state[key]===value)continue;
+  const before=displayedSnapshot.state;
+  const row=key.startsWith('prize/')?key.split('/').slice(0,3).join('/')+'/row':null;
+  if(row && latest.state[row]==='삭제됨' && before[row]!=='삭제됨'){
+   el('fileStatus').textContent='다른 사용자가 수정 중인 행을 삭제했습니다. 임시 수정은 유지됩니다. 수정 내용을 복사한 뒤 최신 저장본에서 확인하세요.';
+   return;
+  }
+  if(latest.state[key]!==before[key])conflicts.push(historyLabels.get(key)||key);
+ }
+ if(conflicts.length && !window.confirm('같은 항목이 DB에서도 변경되었습니다.\\n'+conflicts.join('\\n')+'\\n\\n확인하면 최신본 위에 내 수정을 임시로 유지합니다. 이후 DB 저장을 누르면 해당 항목을 덮어씁니다. 취소하면 현재 편집 화면을 유지합니다.')){
+  el('fileStatus').textContent='저장하지 않았습니다. 같은 항목의 변경 내용을 DB 수정 목록에서 확인하세요. 임시 수정은 유지됩니다.';
+  return;
+ }
+ for(const [key,value] of pending)if(latest.state[key]===value)pending.delete(key);
+ applySnapshot(latest);
+ needsRevisionCheck=false;
+ const stored=persistDraft();
+ render();
+ if(linkedActivity)renderLinkedActivity();
+ el('fileStatus').textContent=!pending.size?'이미 최신 저장본에 반영된 내용입니다.':
+  stored?'최신 저장본에 임시 수정을 반영했습니다. 내용을 확인한 후 DB 저장을 다시 눌러 주세요.':
+  '최신본을 불러왔지만 임시 저장에 실패했습니다. 화면을 닫기 전에 수정 내용을 복사하세요.';
+}
 el('discardDraft').onclick=()=>{
  if(!window.confirm('이 탭의 수정을 취소하고 최신 저장본을 열까요?'))return;
  pending.clear();persistDraft();location.reload();
@@ -1903,6 +1938,11 @@ el('nameForm').onsubmit=async event=>{
  saving=true;
  el('cancelSave').disabled=el('confirmSave').disabled=true;
  try{
+  const cached=readStored(cacheKey);
+  if(needsRevisionCheck || (validSnapshot(cached)&&cached.version>dbVersion)){
+   await reviewRevision();
+   return;
+  }
   const data=await dbRpc('save',{base_version:dbVersion,editor,delta:Object.fromEntries(pending),save_password:password.value});
   dbVersion=data.version;
   for(const [key,value] of pending)baseline.set(key,value);
@@ -1918,9 +1958,10 @@ el('nameForm').onsubmit=async event=>{
    password.focus();
    return;
   }
-  el('fileStatus').textContent=error.message==='year_end_version_conflict'
-   ?'다른 저장본이 있습니다. 필요한 수정 내용을 복사한 뒤 ‘임시 수정 취소’를 눌러 최신 저장본을 여세요.'
-   :'DB 저장을 확인하지 못했습니다. 편집 내용을 유지합니다. 연결이 복구되면 다시 시도해 주세요.';
+  if(error.message==='year_end_version_conflict'){
+   try{await reviewRevision();return}catch{ /* keep the draft and require a fresh read */ }
+  }
+  el('fileStatus').textContent='DB 저장을 확인하지 못했습니다. 편집 내용을 유지합니다. 연결이 복구되면 다시 시도해 주세요.';
  }finally{
   saving=false;
   el('cancelSave').disabled=false;

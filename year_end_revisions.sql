@@ -51,7 +51,8 @@ begin
   current_version := coalesce(current_version, 0);
   current_state := coalesce(current_state, '{}'::jsonb);
   if base_version <> current_version then
-    raise exception 'year_end_version_conflict' using errcode = '40001';
+    -- A stale base version needs client review. PostgREST retries SQLSTATE 40001.
+    raise exception 'year_end_version_conflict' using errcode = 'PT409';
   end if;
   insert into year_end_2026.revisions(version, editor_name, changes, state)
     values(current_version + 1, clean_name, delta, current_state || delta);
