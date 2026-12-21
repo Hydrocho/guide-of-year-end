@@ -2187,13 +2187,13 @@ const weeks = [
               "start": 1,
               "span": 1,
               "period": "1교시",
-              "title": "골든벨 및 받아쓰기",
+              "title": "총정리 복습하기",
               "area": "독서(R)",
-              "description": "(1) 골든벨: 그동안 공부한 영어단어·국어어휘에서 문제를 내고, 학생은 카훗에 접속합니다.\n(2) 지도교사의 안내에 따라 카훗을 통해 골든벨 대회를 실시합니다.\n(3) 대회 결과에 따라 우수 학생에게 상품을 제공합니다.\n※ 문항은 L자 파일에 모은 학습지에서 출제하고, 상품은 미리 준비해 주세요.",
-              "school": "",
+              "description": "(1) 교과 선생님은 수업 전에 교무실에서 총정리 복습 활동지와 답안지를 수령해 주세요.\n(2) 학생들에게 활동지를 나눠 주고 국어와 영어 문제를 풀게 합니다.\n(3) 답안지를 참고해 채점한 뒤 학생들의 도장판에 확인 도장을 찍어 주세요.",
+              "school": "총정리 복습 활동지(학생용), 답안지(교사용)",
               "personal": "필기구",
-              "type": "",
-              "storageSlot": 3
+              "teacher": "교과 교사 이름이 새겨진 도장",
+              "type": ""
             },
             {
               "start": 2,
@@ -2449,6 +2449,11 @@ el('dayOverview').oninput=event=>{
  changeField(overviewKey(dateAt(week,day)),event.target.value);
 };
 function activityDownload(title,date){
+ if(title==='총정리 복습하기'&&date==='2026-12-31'){
+  return '<span class="worksheet-links">'+
+   '<a class="guide-download" href="./review-dec31-worksheet.pdf" download="총정리 복습 활동지.pdf">총정리 복습 활동지 PDF 다운로드</a>'+
+   '<a class="guide-download" href="./review-dec31-answers.pdf" download="총정리 복습 답안지.pdf">총정리 복습 답안지 PDF 다운로드</a></span>';
+ }
  if(title==='미니올림픽 (물병세우기)'||title==='미니올림픽 (뚜껑밀어보내기)'){
   return '<a class="guide-download" href="./tournament.html" target="_blank" rel="noopener">토너먼트 대진표 열기 ↗</a>';
  }
@@ -2910,6 +2915,8 @@ function applySnapshot(snapshot){
  dbVersion=version;
  prizeTables.forEach(table=>table.prepare({...state,...Object.fromEntries(pending)}));
  for(const [key,value] of Object.entries(state)){
+  // The former reading period used slot 1 before the Dec 31 timetable changed.
+  if(key==='activity/2026-12-31/1/description' && value.startsWith('(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.'))continue;
   if(baseline.has(key))baseline.set(key,value);
  }
  prizeTables.forEach(table=>table.refresh());

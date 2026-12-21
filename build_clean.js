@@ -1405,6 +1405,11 @@ el('dayOverview').oninput=event=>{
  changeField(overviewKey(dateAt(week,day)),event.target.value);
 };
 function activityDownload(title,date){
+ if(title==='총정리 복습하기'&&date==='2026-12-31'){
+  return '<span class="worksheet-links">'+
+   '<a class="guide-download" href="./review-dec31-worksheet.pdf" download="총정리 복습 활동지.pdf">총정리 복습 활동지 PDF 다운로드</a>'+
+   '<a class="guide-download" href="./review-dec31-answers.pdf" download="총정리 복습 답안지.pdf">총정리 복습 답안지 PDF 다운로드</a></span>';
+ }
  if(title==='미니올림픽 (물병세우기)'||title==='미니올림픽 (뚜껑밀어보내기)'){
   return '<a class="guide-download" href="./tournament.html" target="_blank" rel="noopener">토너먼트 대진표 열기 ↗</a>';
  }
@@ -1866,6 +1871,8 @@ function applySnapshot(snapshot){
  dbVersion=version;
  prizeTables.forEach(table=>table.prepare({...state,...Object.fromEntries(pending)}));
  for(const [key,value] of Object.entries(state)){
+  // The former reading period used slot 1 before the Dec 31 timetable changed.
+  if(key==='activity/2026-12-31/1/description' && value.startsWith('(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.'))continue;
   if(baseline.has(key))baseline.set(key,value);
  }
  prizeTables.forEach(table=>table.refresh());
