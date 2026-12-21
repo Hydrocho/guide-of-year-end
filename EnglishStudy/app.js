@@ -27,16 +27,47 @@ function shuffle(a){
 }
 const days=[28,30,31];
 const dayName=d=>'12월 '+d+'일'+(d===31?' 총정리':'');
-const storageKey=d=>'wordforest.december.v1.'+d;
+// The school schedule is fixed to December 2026 in Korea.
+const due=d=>'2026-12-'+d;
+const schoolDate=t=>new Date(Date.parse(t)+9*3600000).toISOString().slice(0,10);
+const nowDate=()=>schoolDate(new Date().toISOString());
+const schoolTime=t=>new Date(t).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour12:false});
+const storageKey=d=>'wordforest.december.v2.'+d;
+function previousEvents(d,steps){
+ const old=JSON.parse(localStorage.getItem('wordforest.december.v1.'+d));
+ const events=[];
+ for(const k of steps){
+  const rec=old?.records?.[k];
+  for(const time of new Set([rec?.first,rec?.latest])){
+   if(time)events.push({k,time,pass:true});
+  }
+ }
+ const r=old?.result;
+ if(r?.time){
+  const event=events.find(e=>e.k==='test'&&e.time===r.time);
+  const near=event||events.find(e=>e.k==='test'&&Math.abs(Date.parse(e.time)-Date.parse(r.time))<1000&&schoolDate(e.time)===schoolDate(r.time));
+  if(near)near.result=r;
+  else events.push({k:'test',time:r.time,pass:r.pass,result:r});
+ }
+ return events.sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
+}
 function loadDay(d){
  const ids=words.map((_,i)=>i).filter(i=>d===31||(d===28?i<60:i>=60));
  const steps=d===31?['mem','recall','test']:['mem','recall','match','test'];
- let records={},result=null,storageError=false;
+ let events=[],result=null,storageError=false;
  try{
-  const saved=JSON.parse(localStorage.getItem(storageKey(d)));
-  if(saved?.records){records=saved.records;result=saved.result}
- }catch{storageError=true}
- return {ids,steps,records,result,storageError,mem:records.mem?[]:shuffle(ids),
+  events=JSON.parse(localStorage.getItem(storageKey(d)))??previousEvents(d,steps);
+  events=events.filter(e=>steps.includes(e.k)&&Number.isFinite(Date.parse(e.time)));
+ }catch{events=[];storageError=true}
+ const practice=nowDate()<due(d);
+ const records={};
+ for(const e of events){
+  if((schoolDate(e.time)<due(d))!==practice)continue;
+  if(!steps.slice(0,steps.indexOf(e.k)).every(k=>records[k]))continue;
+  if(e.pass&&(e.k!=='test'||e.result))records[e.k]=true;
+  if(e.result&&(!result?.pass||e.result.correct>result.correct))result=e.result;
+ }
+ return {ids,steps,events,practice,records,result,storageError,mem:records.mem?[]:shuffle(ids),
   recall:records.recall?[]:shuffle(ids),score:records.match?4000:0};
 }
 const courses=Object.fromEntries(days.map(d=>[d,loadDay(d)]));
@@ -46,40 +77,58 @@ function selectDay(d){
  ({steps,ids}=course);
  total=ids.length;
 }
-const today=new Date();
-selectDay(today.getMonth()===11&&days.includes(today.getDate())?today.getDate():28);
-function saveStage(k,completed=true){
- if(completed){
-  const time=new Date().toISOString(),record=course.records[k];
-  if(record)record.latest=time;
-  else course.records[k]={first:time};
+selectDay(days.find(d=>due(d)===nowDate())||28);
+function refreshSchedule(){
+ const date=nowDate();
+ for(const d of days){
+  if(courses[d].practice!==(date<due(d)))courses[d]=loadDay(d);
  }
+ if(course===courses[day])return false;
+ selectDay(day);
+ if(modal.open)modal.close();
+ home();toast('학습일이 바뀌었어요. 암기부터 다시 시작해 주세요.');
+ return true;
+}
+function saveStage(k,result=null){
+ const time=result?.time||new Date().toISOString();
+ const pass=result?.pass??true;
+ course.events.push({k,time,pass,result});
+ if(pass)course.records[k]=true;
  try{
-  const {records,result}=course;
-  localStorage.setItem(storageKey(day),JSON.stringify({records,result}));
+  localStorage.setItem(storageKey(day),JSON.stringify(course.events));
   course.storageError=false;
  }catch{course.storageError=true}
 }
-const stamp=t=>new Date(t).toLocaleString('ko-KR',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
 function historyPanel(){
- const groups=days.map(d=>{
-  const c=courses[d];
-  const rows=c.steps.flatMap(k=>{
-   const rec=c.records[k];
-   if(!rec&&!(k==='test'&&c.result))return [];
-   const value=k==='test'?Number(c.result.score)+'점 · '+(c.result.pass?'통과':'미통과'):k==='match'?'4,000점':'100%';
-   const time=rec?.latest||rec?.first||c.result.time;
-   const details=rec?(rec.latest?'<div>최근 복습 '+stamp(rec.latest)+'</div>':'')+'<div>최초 완료 '+stamp(rec.first)+'</div>':'<div>최근 제출 '+stamp(time)+'</div>';
-   return [{time:Date.parse(time),html:`<div class="log"><b>${labels[k]} · ${value}</b>${details}</div>`}];
-  }).sort((a,b)=>b.time-a.time);
-  return {time:rows[0]?.time||0,html:`<section class="dayLog"><h3>${dayName(d)} · ${Object.keys(c.records).length}/${c.steps.length} 완료</h3>${rows.map(r=>r.html).join('')||'<small>아직 기록이 없어요.</small>'}${c.storageError?'<p>기기 저장소를 확인해 주세요.</p>':''}</section>`};
- }).sort((a,b)=>b.time-a.time);
- let legacy='';
+ const rows=days.flatMap(d=>courses[d].events.map(e=>({...e,d})));
+ let error=days.some(d=>courses[d].storageError);
  try{
   const old=JSON.parse(localStorage.getItem('wordforest.v1.grade10.가'));
-  if(old)legacy=summary(old,'이전 학습 · 날짜 미지정');
- }catch{}
- popup('학습 기록',groups.map(g=>g.html).join('')+legacy);
+  if(old&&Number.isFinite(Date.parse(old.time)))rows.push({k:'test',time:old.time,result:old,pass:old.pass});
+ }catch{error=true}
+ const groups=new Map();
+ for(const e of rows.reverse().sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))){
+  const date=schoolDate(e.time);
+  if(!groups.has(date))groups.set(date,[]);
+  groups.get(date).push(e);
+ }
+ let html=error?'<p>기기 저장소를 확인해 주세요.</p>':'';
+ for(const [date,items] of groups){
+  const [year,month,num]=date.split('-').map(Number);
+  const scheduled=days.find(d=>due(d)===date);
+  const all=scheduled&&courses[scheduled].steps.every(k=>items.some(e=>e.d===scheduled&&e.k===k&&e.pass));
+  html+=`<section class="dayLog"><h3>${year}년 ${month}월 ${num}일</h3>`;
+  if(all)html+='<div class="award">🏆 '+dayName(scheduled)+' 정규 학습 완료</div>';
+  for(const e of items){
+   const onTime=e.d&&due(e.d)===date&&e.pass;
+   const title=e.d?dayName(e.d)+(e.d===31?'':' 활동'):'날짜 미지정';
+   const value=e.k==='test'?(e.result?Number(e.result.score)+'점 · ':'')+(e.pass?'통과':'미통과'):e.k==='match'?'4,000점':'100%';
+   html+=`<div class="log${onTime?' onTime':''}"><div class="logLine"><span>${title}</span><time>${schoolTime(e.time)}</time></div>
+    <b>${labels[e.k]} · ${value}${onTime?' <em>✓ 지정일 완료</em>':''}</b></div>`;
+  }
+  html+='</section>';
+ }
+ popup('학습 기록',html||'<p>아직 기록이 없어요.</p>');
 }
 const reviewing=()=>state!==course;
 function begin(k){
@@ -145,24 +194,25 @@ function home(){
  <h1>영어 단어 암기</h1>
  </section>
  <div class="dates" role="group" aria-label="학습일 선택">${days.map(d=>{
- const c=courses[d],count=Object.keys(c.records).length;
- return `<button data-act="day:${d}" aria-pressed="${day===d}"><strong>12월 ${d}일</strong><small>${d===31?'총정리':'60단어'} · ${count===c.steps.length?'완료':count+'/'+c.steps.length}</small></button>`;
+ const c=courses[d],count=c.practice?0:Object.keys(c.records).length;
+ return `<button data-act="day:${d}" aria-pressed="${day===d}"><strong>12월 ${d}일</strong><small>${d===31?'총정리':'60단어'} · ${c.practice?'연습':count===c.steps.length?'완료':count+'/'+c.steps.length}</small></button>`;
  }).join('')}</div>
- <div class="row heading"><h2>${day===31?'총정리 · 120단어':'학습 코스'}</h2><b>${finished} / ${steps.length} 단계 완료</b></div>
+ <div class="row heading"><h2>${day===31?'총정리 · 120단어':'학습 코스'}</h2><b>${finished} / ${steps.length} ${course.practice?'연습 진행':'단계 완료'}</b></div>
+ ${course.practice?'<div class="practice">지금은 연습만 가능해요. 12월 '+day+'일 이후에 암기부터 다시 진행해야 인정돼요.</div>':''}
  <div class="grid enter ${day===31?'finalDay':''}">${steps.map((k,i)=>{
  const value=progress(k);
  return `<button class="step" data-act="go:${k}" style="--tone:${['#169b67','#efa321','#8863db','#488ade'][i]}">
  <svg class="art" viewBox="0 0 58 58" aria-hidden="true">${art[k]}</svg>
  <span class="status">${done(k)?icon('check'):allowed(k)?icon('next'):icon('lock',17)}</span>
- <strong>${labels[k]}</strong><small>${done(k)?'완료 · 복습하기':k==='match'?'3분 · 4,000점':k==='test'?total+'문제 · 80점 이상':total+'단어 · 100%'}</small>
+ <strong>${labels[k]}</strong><small>${done(k)?(course.practice?'연습 · 다시 하기':'완료 · 복습하기'):k==='match'?'3분 · 4,000점':k==='test'?total+'문제 · 80점 이상':total+'단어 · 100%'}</small>
  ${bar(k==='match'?value/40:value)}
  </button>`;
  }).join('')}</div>
  ${btn(next?'go:'+next:'result',(next?labels[next]+(next==='test'&&state.result?' 다시 도전':progress(next)&&next!=='match'?' 이어하기':' 시작하기'):'결과 보기')+icon('next'),'primary')}
- <p class="hint">${course.storageError?'기기 저장에 실패했어요. 기록 화면을 캡처해 주세요.':'완료한 단계는 이 기기에 저장돼요. 진행 중인 단계는 새로고침하면 초기화돼요.'}</p>`);
+ <p class="hint">${course.storageError?'기기 저장에 실패했어요. 기록 화면을 캡처해 주세요.':'학습 기록은 이 기기에 저장돼요. 진행 중인 단계는 새로고침하면 초기화돼요.'}</p>`);
 }
 function stageHeader(info,p){
- return `<div class="row top">${btn('home',icon('back')+' 코스')}<strong><small>${dayName(day)}</small>${labels[stage]}${reviewing()?' 복습':''}</strong><b>${info}</b></div>${bar(p)}`;
+ return `<div class="row top">${btn('home',icon('back')+' 코스')}<strong><small>${dayName(day)}${course.practice?' · 연습':''}</small>${labels[stage]}${reviewing()?' 복습':''}</strong><b>${info}</b></div>${bar(p)}`;
 }
 function study(){
  const queue=state[stage],id=queue[0],w=words[id];
@@ -202,9 +252,10 @@ function answer(ok,el){
  $('#feedback').innerHTML=`<div class="enter"><b>다시 연습해요 · ${w.en} — ${w.ko}</b>${btn('again','다음 단어 '+icon('next'),'primary')}</div>`;
 }
 function complete(){
+ if(refreshSchedule())return;
  saveStage(stage);
  const message=stage==='match'?'4,000점 달성!':labels[stage]+' 100% 완료!';
- home();toast(message);burst($('.hero'),true);
+ home();toast(course.practice?'연습 완료 · 정규 학습 미인정':message);burst($('.hero'),true);
 }
 function matchStart(){
  begin('match');selected=null;state.score=0;pairs=shuffle(ids);
@@ -281,10 +332,11 @@ function submit(){
  answers=questions=null;
  const kept=reviewing()&&correct<=course.result.correct;
  if(!kept)course.result=r;
- saveStage('test',r.pass);
+ saveStage('test',r);
  result(r,kept);
 }
 function summary(r,title=dayName(day)){
+ if(course.practice)title+=' · 연습 (미인정)';
  return `<article><b>영어 단어 암기 · ${title}</b>
  <h1>${Number(r.score)}점 · ${r.pass?'통과':'미통과'}</h1>
  <p>${Number(r.total)}문제 중 ${Number(r.correct)}개 정답</p>
@@ -307,7 +359,7 @@ function go(k){
 }
 document.addEventListener('click',e=>{
  const el=e.target.closest('button[data-act]');
- if(!el||busy)return;
+ if(!el||busy||refreshSchedule())return;
  const [a,v]=el.dataset.act.split(':');
  if(a==='say'||a==='slow')return speak(+v,a==='say'?1:.7);
  if(modal.open)modal.close();
@@ -345,4 +397,5 @@ document.addEventListener('click',e=>{
  case 'auto':auto=!auto;toast('자동 발음 '+(auto?'켜짐':'꺼짐'));break;
  }
 });
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy)refreshSchedule()});
 home();
