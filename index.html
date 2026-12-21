@@ -2051,9 +2051,9 @@ const weeks = [
               "period": "3교시",
               "title": "영어단어 공부",
               "area": "독서(R)",
-              "description": "(1) 학생 개인 태블릿에서 영어 시간에 쓰는 클래스카드로 학습합니다.\n(2) 진행 순서\n  가. 암기100 - 리콜 100 - 매칭4000(3분) - 테스트 80점 이상(60문제)\n  나. 세 가지를 모두 100% 로 만든 뒤 테스트를 봅니다.\n  다. 자신의 탭(화면) 을 교과 선생님께 보여드리고 확인 도장을 받습니다.\n  라. 확인 후 태블릿을 곧바로 제출합니다.\n(3) 추후 \"골든벨 및 받아쓰기\" 행사에서 대회를 통해 상품을 제공합니다.",
+              "description": "(1) 태블릿으로 안내 자료의 QR 코드를 스캔하거나 학습 바로가기를 누릅니다.\n(2) 12월 28일(Day 17·18)을 확인하고 60단어를 학습합니다.\n    암기 100% → 리콜 100% → 매칭 3분 이내 4,000점 → 테스트 80점 이상(60문제 중 48개 이상 정답)\n(3) 학생은 학습 기록을 교과 선생님께 보여 드리고 도장판에 확인 도장을 받은 뒤 태블릿을 바로 제출합니다.",
               "school": "",
-              "personal": "필기구",
+              "personal": "태블릿",
               "type": ""
             },
             {
@@ -2154,9 +2154,9 @@ const weeks = [
               "period": "2교시",
               "title": "영어단어 공부",
               "area": "독서(R)",
-              "description": "(1) 학생 개인 태블릿에서 영어 시간에 쓰는 클래스카드로 학습합니다.\n(2) 진행 순서\n  가. 암기100 - 리콜 100 - 매칭4000(3분) - 테스트 80점 이상(60문제)\n  나. 세 가지를 모두 100% 로 만든 뒤 테스트를 봅니다.\n  다. 자신의 탭(화면) 을 교과 선생님께 보여드리고 확인 도장을 받습니다.\n  라. 확인 후 태블릿을 곧바로 제출합니다.\n(3) 추후 \"골든벨 및 받아쓰기\" 행사에서 대회를 통해 상품을 제공합니다.",
+              "description": "(1) 태블릿으로 안내 자료의 QR 코드를 스캔하거나 학습 바로가기를 누릅니다.\n(2) 12월 30일(Day 19·20)을 확인하고 60단어를 학습합니다.\n    암기 100% → 리콜 100% → 매칭 3분 이내 4,000점 → 테스트 80점 이상(60문제 중 48개 이상 정답)\n(3) 학생은 학습 기록을 교과 선생님께 보여 드리고 도장판에 확인 도장을 받은 뒤 태블릿을 바로 제출합니다.",
               "school": "",
-              "personal": "필기구",
+              "personal": "태블릿",
               "type": ""
             },
             {
@@ -2448,7 +2448,21 @@ el('dayOverview').oninput=event=>{
  touched=true;
  changeField(overviewKey(dateAt(week,day)),event.target.value);
 };
+function englishDay(date){
+ return date==='2026-12-28'?28:date==='2026-12-30'?30:null;
+}
+function englishLinks(d){
+ const base='https://hydrocho.github.io/guide-of-year-end/';
+ return [base+'EnglishStudy/?day='+d,base+'english-guide-dec'+d+'.pdf'];
+}
 function activityDownload(title,date){
+ const d=englishDay(date);
+ if(title==='영어단어 공부'&&d){
+  const [app,guide]=englishLinks(d);
+  return '<span class="worksheet-links">'+
+   '<a class="guide-download" href="'+app+'" target="_blank" rel="noopener">12월 '+d+'일 학습 바로가기 ↗</a>'+
+   '<a class="guide-download" href="'+guide+'" download="12월 '+d+'일 영어 단어 공부 안내.pdf">QR 안내 PDF 다운로드</a></span>';
+ }
  if(title==='총정리 복습하기'&&date==='2026-12-31'){
   return '<span class="worksheet-links">'+
    '<a class="guide-download" href="./review-dec31-worksheet.pdf" download="총정리 복습 활동지.pdf">총정리 복습 활동지 PDF 다운로드</a>'+
@@ -2491,6 +2505,9 @@ function activityDownload(title,date){
 }
 function noticeBodyHtml(text){
  let html=escapeText(text);
+ for(const url of [28,30].flatMap(englishLinks)){
+  html=html.replaceAll(url,'<a href="'+url+'">'+url+'</a>');
+ }
  for(const url of ["https://hydrocho.github.io/guide-of-year-end/cinema-safety-dec15.pdf", "https://hydrocho.github.io/guide-of-year-end/cinema-seating-dec15.pdf", "https://kimju.kr/vs/", "https://hydrocho.github.io/guide-of-year-end/ai-games-dec22-guide.pdf", "https://hydrocho.github.io/guide-of-year-end/ai-games-guide.pdf", "https://hydrocho.github.io/guide-of-year-end/dance-meeting.pdf", "https://hydrocho.github.io/guide-of-year-end/graduation-meeting.pdf"]){
   html=html.replaceAll(url,'<a href="'+url+'">'+url+'</a>');
  }
@@ -2515,6 +2532,10 @@ function renderDailyNotices(){
    if(activity[field]?.trim())lines.push('  ['+fieldLabels[field]+'] · '+activity[field].trim());
   }
   if(activity.description?.trim())lines.push(activity.description.replace(/^(?=\S|[^\S\r\n]+\S)/gm,'    '));
+  if(item.title==='영어단어 공부'&&englishDay(date)){
+   const [app,guide]=englishLinks(englishDay(date));
+   lines.push('    학습 바로가기  '+app,'    QR 안내 PDF  '+guide);
+  }
   addRow(item.period,item.title,lines.join('\n')||'(준비중)',item.start);
  }
  el('dailyNotices').innerHTML=rows.join('');
@@ -2917,6 +2938,9 @@ function applySnapshot(snapshot){
  for(const [key,value] of Object.entries(state)){
   // The former reading period used slot 1 before the Dec 31 timetable changed.
   if(key==='activity/2026-12-31/1/description' && value.startsWith('(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.'))continue;
+  // Ignore the old Classcard text but keep subsequent edits.
+  if((key==='activity/2026-12-28/3/description'||key==='activity/2026-12-30/2/description')
+     && value==="(1) 학생 개인 태블릿에서 영어 시간에 쓰는 클래스카드로 학습합니다.\n(2) 진행 순서\n  가. 암기100 - 리콜 100 - 매칭4000(3분) - 테스트 80점 이상(60문제)\n  나. 세 가지를 모두 100% 로 만든 뒤 테스트를 봅니다.\n  다. 자신의 탭(화면) 을 교과 선생님께 보여드리고 확인 도장을 받습니다.\n  라. 확인 후 태블릿을 곧바로 제출합니다.\n(3) 추후 \"골든벨 및 받아쓰기\" 행사에서 대회를 통해 상품을 제공합니다.")continue;
   if(baseline.has(key))baseline.set(key,value);
  }
  prizeTables.forEach(table=>table.refresh());

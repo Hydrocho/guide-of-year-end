@@ -64,7 +64,9 @@ async function withServerTime(action){
 }
 function startApp(){
  for(const d of days)courses[d]=loadDay(d);
- selectDay(days.find(d=>due(d)===serverDate)||28);
+ const requested=new URLSearchParams(location.search).get('day');
+ const linkedDay=days.find(d=>String(d)===requested);
+ selectDay(linkedDay??days.find(d=>due(d)===serverDate)??28);
  home();
 }
 const schoolTime=t=>new Date(t).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour12:false});
@@ -445,7 +447,13 @@ document.addEventListener('click',e=>{
   break;
  case 'review':pos=0;test();break;
  case 'submit':withServerTime(submit);break;
- case 'day':withServerTime(()=>{selectDay(Number(v));home()});break;
+ case 'day':withServerTime(()=>{
+  selectDay(Number(v));
+  const url=new URL(location.href);
+  url.searchParams.set('day',day);
+  history.replaceState(null,'',url);
+  home();
+ });break;
  case 'history':historyPanel();break;
  case 'settings':popup('발음 설정','<p>암기와 리콜에서 새 단어를 자동으로 읽어요. 기기 내 영어 음성이 없으면 데이터를 사용할 수 있어요.</p>'+btn('auto','자동 발음 '+(auto?'끄기':'켜기'),'primary'));break;
  case 'auto':auto=!auto;toast('자동 발음 '+(auto?'켜짐':'꺼짐'));break;

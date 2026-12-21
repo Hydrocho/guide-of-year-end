@@ -1404,7 +1404,21 @@ el('dayOverview').oninput=event=>{
  touched=true;
  changeField(overviewKey(dateAt(week,day)),event.target.value);
 };
+function englishDay(date){
+ return date==='2026-12-28'?28:date==='2026-12-30'?30:null;
+}
+function englishLinks(d){
+ const base='https://hydrocho.github.io/guide-of-year-end/';
+ return [base+'EnglishStudy/?day='+d,base+'english-guide-dec'+d+'.pdf'];
+}
 function activityDownload(title,date){
+ const d=englishDay(date);
+ if(title==='영어단어 공부'&&d){
+  const [app,guide]=englishLinks(d);
+  return '<span class="worksheet-links">'+
+   '<a class="guide-download" href="'+app+'" target="_blank" rel="noopener">12월 '+d+'일 학습 바로가기 ↗</a>'+
+   '<a class="guide-download" href="'+guide+'" download="12월 '+d+'일 영어 단어 공부 안내.pdf">QR 안내 PDF 다운로드</a></span>';
+ }
  if(title==='총정리 복습하기'&&date==='2026-12-31'){
   return '<span class="worksheet-links">'+
    '<a class="guide-download" href="./review-dec31-worksheet.pdf" download="총정리 복습 활동지.pdf">총정리 복습 활동지 PDF 다운로드</a>'+
@@ -1447,6 +1461,9 @@ function activityDownload(title,date){
 }
 function noticeBodyHtml(text){
  let html=escapeText(text);
+ for(const url of [28,30].flatMap(englishLinks)){
+  html=html.replaceAll(url,'<a href="'+url+'">'+url+'</a>');
+ }
  for(const url of ["https://hydrocho.github.io/guide-of-year-end/cinema-safety-dec15.pdf", "https://hydrocho.github.io/guide-of-year-end/cinema-seating-dec15.pdf", "https://kimju.kr/vs/", "https://hydrocho.github.io/guide-of-year-end/ai-games-dec22-guide.pdf", "https://hydrocho.github.io/guide-of-year-end/ai-games-guide.pdf", "https://hydrocho.github.io/guide-of-year-end/dance-meeting.pdf", "https://hydrocho.github.io/guide-of-year-end/graduation-meeting.pdf"]){
   html=html.replaceAll(url,'<a href="'+url+'">'+url+'</a>');
  }
@@ -1471,6 +1488,10 @@ function renderDailyNotices(){
    if(activity[field]?.trim())lines.push('  ['+fieldLabels[field]+'] · '+activity[field].trim());
   }
   if(activity.description?.trim())lines.push(activity.description.replace(/^(?=\\S|[^\\S\\r\\n]+\\S)/gm,'    '));
+  if(item.title==='영어단어 공부'&&englishDay(date)){
+   const [app,guide]=englishLinks(englishDay(date));
+   lines.push('    학습 바로가기  '+app,'    QR 안내 PDF  '+guide);
+  }
   addRow(item.period,item.title,lines.join('\\n')||'(준비중)',item.start);
  }
  el('dailyNotices').innerHTML=rows.join('');
@@ -1873,6 +1894,9 @@ function applySnapshot(snapshot){
  for(const [key,value] of Object.entries(state)){
   // The former reading period used slot 1 before the Dec 31 timetable changed.
   if(key==='activity/2026-12-31/1/description' && value.startsWith('(1) 학생이 각자 준비한 책을 조용히 읽게 합니다.'))continue;
+  // Ignore the old Classcard text but keep subsequent edits.
+  if((key==='activity/2026-12-28/3/description'||key==='activity/2026-12-30/2/description')
+     && value===${JSON.stringify(snapshot.state['activity/2026-12-28/3/description'])})continue;
   if(baseline.has(key))baseline.set(key,value);
  }
  prizeTables.forEach(table=>table.refresh());
