@@ -58,7 +58,67 @@ resource|자원|Fresh water is a precious resource.
 responsible|책임이 있는|Who is responsible for this project?
 significant|중요한|The discovery was a significant event.
 solution|해결책|We found a solution to the problem.
-suggest|제안하다|I suggest taking a short break.`.split('\n').map(row => {
+suggest|제안하다|I suggest taking a short break.
+accept|받아들이다|She decided to accept the invitation.
+access|접근 권한|Only members have access to this room.
+accurate|정확한|We need accurate information about the weather.
+advantage|장점|Speed is a major advantage in this sport.
+advice|조언|My teacher gave me useful advice.
+allow|허락하다|My parents allow me to stay up on Fridays.
+analyze|분석하다|We will analyze the results tomorrow.
+ancient|고대의|They studied the history of ancient Egypt.
+appear|나타나다|Stars appear in the evening sky.
+apply|지원하다|I plan to apply for a summer job.
+appreciate|감사하게 여기다|I appreciate your help with this project.
+arrange|배열하다|Please arrange the books by size.
+attitude|태도|A positive attitude can help you learn.
+aware|알고 있는|Are you aware of the new rule?
+balance|균형|The young dancer kept her balance.
+behavior|행동|Scientists recorded the behavior of the birds.
+belong|속하다|These islands belong to the same country.
+cause|원인|We found the cause of the problem.
+communicate|의사소통하다|Whales communicate through sound.
+community|지역 사회|Our community built a new park.
+complex|복잡한|The human brain is a complex system.
+confidence|자신감|Practice can give you confidence.
+connect|연결하다|Two bridges connect the islands.
+contain|담고 있다|These boxes contain old photos.
+continue|계속하다|We will continue our journey tomorrow.
+cost|비용|The cost of travel has gone up.
+culture|문화|Food is part of our culture.
+decision|결정|It was a difficult decision to make.
+difference|차이|Can you tell the difference between these sounds?
+direction|방향|The wind suddenly changed direction.
+disease|질병|Clean water helps stop the spread of disease.
+education|교육|Every child deserves a good education.
+effective|효과적인|This is an effective way to study.
+emotion|감정|Music can express strong emotion.
+energy|에너지|Solar panels turn sunlight into energy.
+especially|특히|I enjoy sports, especially tennis.
+essential|필수적인|Light is essential for most plants.
+estimate|추정하다|Can you estimate the height of that tree?
+eventually|결국|The clouds eventually disappeared.
+expect|기대하다|We expect good results this year.
+express|표현하다|Art helps people express their feelings.
+familiar|익숙한|Her voice sounds familiar to me.
+feature|특징|The wide roof is a special feature of this house.
+generation|세대|Each generation faces new challenges.
+habit|습관|Reading before bed is a good habit.
+imagine|상상하다|Imagine a world without electricity.
+interest|관심|He showed an interest in science.
+introduce|소개하다|Let me introduce my new friend.
+involve|수반하다|Outdoor activities often involve some risk.
+local|지역의|We bought fruit at a local market.
+manage|관리하다|I use a calendar to manage my time.
+method|방법|We tried a different method of solving the puzzle.
+notice|알아차리다|Did you notice the change in her voice?
+opinion|의견|Everyone has a right to share an opinion.
+organize|정리하다|Please organize your notes before class.
+possible|가능한|Is it possible to finish by noon?
+prefer|더 좋아하다|I prefer walking to driving.
+protect|보호하다|Trees protect the soil from heavy rain.
+receive|받다|Each student will receive a certificate.
+support|지지하다|My friends support my plan to study abroad.`.split('\n').map(row => {
   const [en, ko, example] = row.split('|');
   return {en, ko, example};
 });

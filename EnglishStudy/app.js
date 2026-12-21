@@ -20,14 +20,67 @@ const art={
  test:'<rect fill="#509ae4" x="9" y="6" rx="7" width="39" height="48"/><rect fill="white" x="14" y="11" rx="3" width="29" height="37"/><rect fill="#296cba" x="20" y="3" rx="3" width="17" height="12"/><path d="M20 29l6 6 11-12" stroke="#439bec" stroke-width="4" fill="none"/>'
 };
 const labels={mem:'암기',recall:'리콜',match:'매칭',test:'테스트'};
-const ids=words.map((_,i)=>i);
 function shuffle(a){
  const b=[...a];
  for(let i=b.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}
  return b;
 }
-const course={mem:shuffle(ids),recall:shuffle(ids),score:0,result:null};
-let state=course;
+const days=[28,30,31];
+const dayName=d=>'12월 '+d+'일'+(d===31?' 총정리':'');
+const storageKey=d=>'wordforest.december.v1.'+d;
+function loadDay(d){
+ const ids=words.map((_,i)=>i).filter(i=>d===31||(d===28?i<60:i>=60));
+ const steps=d===31?['mem','recall','test']:['mem','recall','match','test'];
+ let records={},result=null,storageError=false;
+ try{
+  const saved=JSON.parse(localStorage.getItem(storageKey(d)));
+  if(saved?.records){records=saved.records;result=saved.result}
+ }catch{storageError=true}
+ return {ids,steps,records,result,storageError,mem:records.mem?[]:shuffle(ids),
+  recall:records.recall?[]:shuffle(ids),score:records.match?4000:0};
+}
+const courses=Object.fromEntries(days.map(d=>[d,loadDay(d)]));
+let day,course,state,steps,ids,total;
+function selectDay(d){
+ day=d;course=courses[d];state=course;
+ ({steps,ids}=course);
+ total=ids.length;
+}
+const today=new Date();
+selectDay(today.getMonth()===11&&days.includes(today.getDate())?today.getDate():28);
+function saveStage(k,completed=true){
+ if(completed){
+  const time=new Date().toISOString(),record=course.records[k];
+  if(record)record.latest=time;
+  else course.records[k]={first:time};
+ }
+ try{
+  const {records,result}=course;
+  localStorage.setItem(storageKey(day),JSON.stringify({records,result}));
+  course.storageError=false;
+ }catch{course.storageError=true}
+}
+const stamp=t=>new Date(t).toLocaleString('ko-KR',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+function historyPanel(){
+ const groups=days.map(d=>{
+  const c=courses[d];
+  const rows=c.steps.flatMap(k=>{
+   const rec=c.records[k];
+   if(!rec&&!(k==='test'&&c.result))return [];
+   const value=k==='test'?Number(c.result.score)+'점 · '+(c.result.pass?'통과':'미통과'):k==='match'?'4,000점':'100%';
+   const time=rec?.latest||rec?.first||c.result.time;
+   const details=rec?(rec.latest?'<div>최근 복습 '+stamp(rec.latest)+'</div>':'')+'<div>최초 완료 '+stamp(rec.first)+'</div>':'<div>최근 제출 '+stamp(time)+'</div>';
+   return [{time:Date.parse(time),html:`<div class="log"><b>${labels[k]} · ${value}</b>${details}</div>`}];
+  }).sort((a,b)=>b.time-a.time);
+  return {time:rows[0]?.time||0,html:`<section class="dayLog"><h3>${dayName(d)} · ${Object.keys(c.records).length}/${c.steps.length} 완료</h3>${rows.map(r=>r.html).join('')||'<small>아직 기록이 없어요.</small>'}${c.storageError?'<p>기기 저장소를 확인해 주세요.</p>':''}</section>`};
+ }).sort((a,b)=>b.time-a.time);
+ let legacy='';
+ try{
+  const old=JSON.parse(localStorage.getItem('wordforest.v1.grade10.가'));
+  if(old)legacy=summary(old,'이전 학습 · 날짜 미지정');
+ }catch{}
+ popup('학습 기록',groups.map(g=>g.html).join('')+legacy);
+}
 const reviewing=()=>state!==course;
 function begin(k){
  stage=k;
@@ -38,12 +91,9 @@ function begin(k){
  }
 }
 let stage='home', busy=false, auto=false;
-const steps=['mem','recall','match','test'];
-const progress=k=>k==='test'?(state.result?.score||0):k==='match'?state.score:Math.floor(100*(60-state[k].length)/60);
+const progress=k=>k==='test'?(state.result?.score||0):k==='match'?state.score:Math.floor(100*(total-state[k].length)/total);
 const done=k=>k==='test'?!!state.result?.pass:k==='match'?progress(k)>=4000:!state[k].length;
 const allowed=k=>steps.includes(k)&&steps.slice(0,steps.indexOf(k)).every(done);
-// Keep the original matching course's local result accessible.
-const resultKey='wordforest.v1.grade10.가';
 const btn=(act,title,css='')=>`<button class="${css}" data-act="${act}">${title}</button>`;
 const bar=p=>`<div class="bar"><i style="width:${p}%"></i></div>`;
 let toastTimer, clock, end, pairs, selected, questions, answers, pos;
@@ -93,29 +143,32 @@ function home(){
  render(`<section class="hero">
  <div class="light"></div><span class="tag">${icon('leaf',16)} 영어 단어장</span>
  <h1>영어 단어 암기</h1>
- ${btn('list',icon('book',17)+' 단어 60개 '+icon('next',15),'list')}
  </section>
- <div class="row heading"><h2>학습 코스</h2><b>${finished} / 4 단계 완료</b></div>
- <div class="grid">${steps.map((k,i)=>{
+ <div class="dates" role="group" aria-label="학습일 선택">${days.map(d=>{
+ const c=courses[d],count=Object.keys(c.records).length;
+ return `<button data-act="day:${d}" aria-pressed="${day===d}"><strong>12월 ${d}일</strong><small>${d===31?'총정리':'60단어'} · ${count===c.steps.length?'완료':count+'/'+c.steps.length}</small></button>`;
+ }).join('')}</div>
+ <div class="row heading"><h2>${day===31?'총정리 · 120단어':'학습 코스'}</h2><b>${finished} / ${steps.length} 단계 완료</b></div>
+ <div class="grid enter ${day===31?'finalDay':''}">${steps.map((k,i)=>{
  const value=progress(k);
  return `<button class="step" data-act="go:${k}" style="--tone:${['#169b67','#efa321','#8863db','#488ade'][i]}">
  <svg class="art" viewBox="0 0 58 58" aria-hidden="true">${art[k]}</svg>
  <span class="status">${done(k)?icon('check'):allowed(k)?icon('next'):icon('lock',17)}</span>
- <strong>${labels[k]}</strong><small>${done(k)?'완료 · 복습하기':k==='match'?'3분 · 4,000점':k==='test'?'60문제 · 80점 이상':'60단어 · 100%'}</small>
+ <strong>${labels[k]}</strong><small>${done(k)?'완료 · 복습하기':k==='match'?'3분 · 4,000점':k==='test'?total+'문제 · 80점 이상':total+'단어 · 100%'}</small>
  ${bar(k==='match'?value/40:value)}
  </button>`;
  }).join('')}</div>
  ${btn(next?'go:'+next:'result',(next?labels[next]+(next==='test'&&state.result?' 다시 도전':progress(next)&&next!=='match'?' 이어하기':' 시작하기'):'결과 보기')+icon('next'),'primary')}
- <p class="hint">순서대로 학습하면 테스트가 열려요. 중간 진도는 새로고침 시 사라져요.</p>`);
+ <p class="hint">${course.storageError?'기기 저장에 실패했어요. 기록 화면을 캡처해 주세요.':'완료한 단계는 이 기기에 저장돼요. 진행 중인 단계는 새로고침하면 초기화돼요.'}</p>`);
 }
 function stageHeader(info,p){
- return `<div class="row top">${btn('home',icon('back')+' 코스')}<strong>${labels[stage]}${reviewing()?' 복습':''}</strong><b>${info}</b></div>${bar(p)}`;
+ return `<div class="row top">${btn('home',icon('back')+' 코스')}<strong><small>${dayName(day)}</small>${labels[stage]}${reviewing()?' 복습':''}</strong><b>${info}</b></div>${bar(p)}`;
 }
 function study(){
  const queue=state[stage],id=queue[0],w=words[id];
  if(!queue.length)return complete();
  const mem=stage==='mem';
- render(stageHeader((60-queue.length)+' / 60',progress(stage))+`<section class="enter">
+ render(stageHeader((total-queue.length)+' / '+total,progress(stage))+`<section class="enter">
  ${mem?`<button class="flip" data-act="flip"><span class="rotor">
  <span class="face"><strong>${w.en}</strong><small>${icon('flip')} 터치해서 뜻 확인</small></span>
  <span class="face reverse"><strong>${w.ko}</strong><span>${w.example}</span></span></span></button>
@@ -149,6 +202,7 @@ function answer(ok,el){
  $('#feedback').innerHTML=`<div class="enter"><b>다시 연습해요 · ${w.en} — ${w.ko}</b>${btn('again','다음 단어 '+icon('next'),'primary')}</div>`;
 }
 function complete(){
+ saveStage(stage);
  const message=stage==='match'?'4,000점 달성!':labels[stage]+' 100% 완료!';
  home();toast(message);burst($('.hero'),true);
 }
@@ -207,41 +261,40 @@ async function pair(el){
  }else for(const b of [el,first])b.classList.remove('wrong');
 }
 function testStart(){
- begin('test');pos=0;answers=Array(60).fill(null);
+ begin('test');pos=0;answers=Array(total).fill(null);
  questions=shuffle(ids).map(id=>({id,opts:choices(id)}));test();
 }
 function test(){
  const q=questions[pos],count=answers.filter(a=>a!==null).length;
- render(stageHeader((pos+1)+' / 60',count/60*100)+`<section class="enter">
+ render(stageHeader((pos+1)+' / '+total,count/total*100)+`<section class="enter">
  <div class="question"><small>알맞은 뜻을 고르세요</small><h1>${words[q.id].en}</h1></div>
  ${options(q.opts,answers[pos])}
- <div class="actions">${btn('prev','이전')}${btn('next',pos===59?'제출 확인':'다음 '+icon('next'),'primary')}</div>
- <p>응답 완료 ${count} / 60</p></section>`);
+ <div class="actions">${btn('prev','이전')}${btn('next',pos===total-1?'제출 확인':'다음 '+icon('next'),'primary')}</div>
+ <p>응답 완료 ${count} / ${total}</p></section>`);
  $('[data-act=prev]').disabled=!pos;
 }
 function submit(){
  const correct=questions.filter((q,i)=>answers[i]===q.id).length;
  const r={set:'영어 단어 암기',version:1,mem:100,recall:100,
- match:state.score,correct,total:60,
- score:Math.round(correct/60*1000)/10,pass:correct>=48,time:new Date().toISOString()};
+ day,correct,total,
+ score:Math.round(correct/total*1000)/10,pass:correct>=total*.8,time:new Date().toISOString()};
  answers=questions=null;
- if(reviewing()&&correct<=course.result.correct)return result(r,true);
- course.result=r;
- try{localStorage.setItem(resultKey,JSON.stringify(r))}
- catch{toast('저장 실패 · 화면을 캡처해 주세요.');r.unsaved=true}
- result(r);
+ const kept=reviewing()&&correct<=course.result.correct;
+ if(!kept)course.result=r;
+ saveStage('test',r.pass);
+ result(r,kept);
 }
-function summary(r){
- return `<article><b>영어 단어 암기</b>
+function summary(r,title=dayName(day)){
+ return `<article><b>영어 단어 암기 · ${title}</b>
  <h1>${Number(r.score)}점 · ${r.pass?'통과':'미통과'}</h1>
- <p>60문제 중 ${Number(r.correct)}개 정답</p>
- <p>암기 100% · 리콜 100% · 매칭 4,000점</p>
+ <p>${Number(r.total)}문제 중 ${Number(r.correct)}개 정답</p>
+ <p>암기 100% · 리콜 100%${r.total===120?'':' · 매칭 4,000점'}</p>
  <small>${new Date(r.time).toLocaleString('ko-KR')}</small></article>`;
 }
 function result(r,kept=false){
  state=course;
  stage='result';
- const note=kept?`이번 복습 결과예요. 기존 ${course.result.score}점과 통과 상태는 유지돼요.`:r.unsaved?'저장 실패 · 결과를 캡처하세요.':'이 브라우저에 최종 결과를 저장했어요.';
+ const note=course.storageError?'저장 실패 · 결과를 캡처하세요.':kept?`이번 복습 결과예요. 기존 ${course.result.score}점과 통과 상태는 유지돼요.`:'이 브라우저에 최종 결과를 저장했어요.';
  render(summary(r)+`<p>${note}</p>`+btn('home','코스로 돌아가기','primary')+btn('retry','테스트 다시 보기','plain'));
  if(r.pass)burst($('article'),true);
 }
@@ -249,7 +302,7 @@ function go(k){
  if(!allowed(k))return toast('앞 단계를 먼저 완료하세요.');
  if(done(k)&&k==='test')return popup('테스트 복습','<p>기존 통과 기록은 유지돼요. 더 높은 점수를 받으면 기록을 갱신해요.</p>'+btn('startTest','복습 시작','primary'));
  if(k==='match')return popup('매칭 도전','<p>3분 안에 영어와 뜻을 40쌍 연결하세요. 한 쌍에 100점이며, 틀려도 감점은 없어요.</p>'+btn('startMatch','시작하기','primary'));
- if(k==='test')return popup('테스트','<p>60문제 중 48개 이상 맞히면 통과해요. 제출하면 이전 결과가 교체돼요.</p>'+btn('startTest','응시하기','primary'));
+ if(k==='test')return popup('테스트',`<p>${total}문제 중 ${total*.8}개 이상 맞히면 통과해요. 제출하면 이전 결과가 교체돼요.</p>`+btn('startTest','응시하기','primary'));
  begin(k);study();
 }
 document.addEventListener('click',e=>{
@@ -273,7 +326,7 @@ document.addEventListener('click',e=>{
    answers[pos]=+v;
    $('.chosen')?.classList.remove('chosen');el.classList.add('chosen');
    const n=answers.filter(x=>x!==null).length;
-   $('.bar i').style.width=n/60*100+'%';$('.enter p').textContent='응답 완료 '+n+' / 60';
+   $('.bar i').style.width=n/total*100+'%';$('.enter p').textContent='응답 완료 '+n+' / '+total;
   }else answer(+v===state.recall[0],el);
   break;
  case 'en':case 'ko':pair(el);break;
@@ -281,19 +334,13 @@ document.addEventListener('click',e=>{
  case 'startTest':case 'retry':testStart();break;
  case 'prev':pos--;test();break;
  case 'next':
-  if(pos===59&&!answers.includes(null))popup('제출할까요?','<p>60문제에 모두 응답했어요.</p>'+btn('submit','제출하고 채점하기','primary')+btn('review','처음부터 검토','plain'));
-  else{pos=pos===59?answers.indexOf(null):pos+1;test()}
+  if(pos===total-1&&!answers.includes(null))popup('제출할까요?',`<p>${total}문제에 모두 응답했어요.</p>`+btn('submit','제출하고 채점하기','primary')+btn('review','처음부터 검토','plain'));
+  else{pos=pos===total-1?answers.indexOf(null):pos+1;test()}
   break;
  case 'review':pos=0;test();break;
  case 'submit':submit();break;
- case 'list':popup('단어장 · 60개',words.map((w,i)=>btn('say:'+i,`<b>${w.en}</b><span>${w.ko}</span>${icon('audio',18)}`,'word')).join(''));break;
- case 'history':{
-  let html='';
-  try{
-   const r=JSON.parse(localStorage.getItem(resultKey));if(r)html=summary(r);
-  }catch{html='<p>저장된 기록을 읽을 수 없어요.</p>'}
-  popup('학습 기록',html||'<p>아직 제출한 테스트가 없어요. 마지막 결과 한 건만 이 기기에 저장돼요.</p>');break;
- }
+ case 'day':selectDay(Number(v));home();break;
+ case 'history':historyPanel();break;
  case 'settings':popup('발음 설정','<p>암기와 리콜에서 새 단어를 자동으로 읽어요. 기기 내 영어 음성이 없으면 데이터를 사용할 수 있어요.</p>'+btn('auto','자동 발음 '+(auto?'끄기':'켜기'),'primary'));break;
  case 'auto':auto=!auto;toast('자동 발음 '+(auto?'켜짐':'꺼짐'));break;
  }
