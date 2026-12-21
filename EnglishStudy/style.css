@@ -74,6 +74,13 @@ main:not(:has(.hero)){max-width:640px}
 .face{position:absolute;inset:0;backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:25px;background:linear-gradient(145deg,#fff,#e4f9dc);padding:18px}
 .face strong,.question h1{font-size:clamp(30px,8.3vw,50px);overflow-wrap:anywhere;max-width:100%}
 .face small{display:flex;gap:8px}
+.reverse strong{font-size:clamp(18px,5vw,28px);word-break:keep-all;line-height:1.4}
+.reverse>span{position:relative;font-weight:500}
+@media(max-width:420px){
+ .flip:has(.reverse){height:clamp(265px,39dvh,375px)}
+ .face.reverse{padding:14px;gap:14px}
+ .pairs button{overflow-wrap:anywhere}
+}
 .face{overflow:hidden}
 .face:before{content:"";position:absolute;inset:auto 0 0;height:25%;background:url(forest.svg) right bottom / cover;mask-image:linear-gradient(transparent,#0008);pointer-events:none}
 .face:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 32%,#fff9,transparent 68%);transform:translateX(-100%);pointer-events:none}

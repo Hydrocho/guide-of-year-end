@@ -88,7 +88,7 @@ function previousEvents(d,steps){
  return events.sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
 }
 function loadDay(d){
- const ids=words.map((_,i)=>i).filter(i=>d===31||(d===28?i<60:i>=60));
+ const ids=words.map((_,i)=>i).filter(i=>d===31||words[i].day===d);
  const steps=d===31?['mem','recall','test']:['mem','recall','match','test'];
  let events=[],result=null,storageError=false;
  try{
@@ -98,6 +98,7 @@ function loadDay(d){
  const practice=serverDate<due(d);
  const records={};
  for(const e of events){
+  if(e.deck!==deckId)continue;
   if((schoolDate(e.time)<due(d))!==practice)continue;
   if(!steps.slice(0,steps.indexOf(e.k)).every(k=>records[k]))continue;
   if(e.pass&&(e.k!=='test'||e.result))records[e.k]=true;
@@ -127,7 +128,7 @@ function refreshSchedule(){
 }
 function saveStage(k,time,result=null){
  const pass=result?.pass??true;
- course.events.push({k,time,pass,result,source:'server'});
+ course.events.push({k,time,pass,result,deck:deckId,source:'server'});
  if(pass)course.records[k]=true;
  try{
   localStorage.setItem(storageKey(day),JSON.stringify(course.events));
@@ -151,12 +152,12 @@ function historyPanel(){
  for(const [date,items] of groups){
   const [year,month,num]=date.split('-').map(Number);
   const scheduled=days.find(d=>due(d)===date);
-  const all=scheduled&&courses[scheduled].steps.every(k=>items.some(e=>e.d===scheduled&&e.k===k&&e.pass));
+  const all=scheduled&&courses[scheduled].steps.every(k=>items.some(e=>e.deck===deckId&&e.d===scheduled&&e.k===k&&e.pass));
   html+=`<section class="dayLog"><h3>${year}년 ${month}월 ${num}일</h3>`;
   if(all)html+='<div class="award">🏆 '+dayName(scheduled)+' 정규 학습 완료</div>';
   for(const e of items){
-   const onTime=e.d&&due(e.d)===date&&e.pass;
-   const title=e.d?dayName(e.d)+(e.d===31?'':' 활동'):'날짜 미지정';
+   const onTime=e.deck===deckId&&e.d&&due(e.d)===date&&e.pass;
+   const title=e.d?dayName(e.d)+(e.deck!==deckId?' · 이전 단어':e.d===31?'':' 활동'):'날짜 미지정';
    const value=e.k==='test'?(e.result?Number(e.result.score)+'점 · ':'')+(e.pass?'통과':'미통과'):e.k==='match'?'4,000점':'100%';
    html+=`<div class="log${onTime?' onTime':''}"><div class="logLine"><span>${title}</span><time>${schoolTime(e.time)}</time></div>
     <b>${labels[e.k]} · ${value}${onTime?' <em>✓ 지정일 완료</em>':''}</b></div>`;
@@ -232,7 +233,7 @@ function home(){
  const c=courses[d],count=c.practice?0:Object.keys(c.records).length;
  return `<button data-act="day:${d}" aria-pressed="${day===d}"><strong>12월 ${d}일</strong><small>${d===31?'총정리':'60단어'} · ${c.practice?'연습':count===c.steps.length?'완료':count+'/'+c.steps.length}</small></button>`;
  }).join('')}</div>
- <div class="row heading"><h2>${day===31?'총정리 · 120단어':'학습 코스'}</h2><b>${finished} / ${steps.length} ${course.practice?'연습 진행':'단계 완료'}</b></div>
+ <div class="row heading"><h2>${day===31?'총정리 · 120단어':day===28?'Day 17·18':'Day 19·20'}</h2><b>${finished} / ${steps.length} ${course.practice?'연습 진행':'단계 완료'}</b></div>
  ${course.practice?'<div class="practice">지금은 연습만 가능해요. 12월 '+day+'일 이후에 암기부터 다시 진행해야 인정돼요.</div>':''}
  <div class="grid enter ${day===31?'finalDay':''}">${steps.map((k,i)=>{
  const value=progress(k);
@@ -256,7 +257,7 @@ function study(){
  render(stageHeader((total-queue.length)+' / '+total,progress(stage))+`<section class="enter">
  ${mem?`<button class="flip" data-act="flip"><span class="rotor">
  <span class="face"><strong>${w.en}</strong><small>${icon('flip')} 터치해서 뜻 확인</small></span>
- <span class="face reverse"><strong>${w.ko}</strong><span>${w.example}</span></span></span></button>
+ <span class="face reverse"><strong>${w.meaning}</strong><span>${w.example}</span></span></span></button>
  ${audio(id)}<div class="actions hidden">${btn('again','다시 보기')}${btn('know',icon('check')+' 외웠어요','primary')}</div>`:
  `<div class="question"><small>알맞은 뜻을 고르세요</small><h1>${w.en}</h1>${audio(id)}</div>
  ${options(choices(id))}
@@ -264,7 +265,18 @@ function study(){
  </section>`);
  if(auto)speak(id);
 }
-function choices(id){return shuffle([id,...shuffle(ids.filter(x=>x!==id)).slice(0,3)])}
+// Keep overlapping senses out of the distractors, especially in the combined test.
+const related=[
+ ['discriminate','distinguish','identify'],['explain','illustrate'],
+ ['grasp','grip','capture'],['receive','embrace'],['keep','continue'],
+ ['safeguard','shelter','preserve'],['arrange','prepare'],['adequate','opportune'],
+ ['expand','enhance','reinforce'],['cause','result']
+];
+function choices(id){
+ const group=related.find(g=>g.includes(words[id].en));
+ const pool=ids.filter(x=>x!==id&&!group?.includes(words[x].en));
+ return shuffle([id,...shuffle(pool).slice(0,3)]);
+}
 function options(arr,pick){
  return '<div class="options">'+arr.map((id,i)=>btn('pick:'+id,`<small>${i+1}</small>${words[id].ko}`,pick===id?'chosen':'')).join('')+'</div>';
 }
