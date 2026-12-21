@@ -30,7 +30,43 @@ const dayName=d=>'12월 '+d+'일'+(d===31?' 총정리':'');
 // The school schedule is fixed to December 2026 in Korea.
 const due=d=>'2026-12-'+d;
 const schoolDate=t=>new Date(Date.parse(t)+9*3600000).toISOString().slice(0,10);
-const nowDate=()=>schoolDate(new Date().toISOString());
+let serverDate=null, retryClock=null;
+async function readServerTime(){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),6500);
+ try{
+  const url=new URL('index.html',location.href);
+  url.searchParams.set('clock',crypto.getRandomValues(new Uint32Array(4)).join('-'));
+  const response=await fetch(url,{method:'HEAD',cache:'no-store',redirect:'error',signal:controller.signal});
+  const stamp=Date.parse(response.headers.get('Date'));
+  // Pages sets Date at the edge even on a cache hit. Age describes the file.
+  if(!response.ok||!Number.isFinite(stamp))throw Error('No server date');
+  return new Date(stamp).toISOString();
+ }finally{clearTimeout(timer)}
+}
+// Keep the pending action in memory. An unverified completion never reaches storage.
+async function withServerTime(action){
+ busy=true;
+ const wait=setTimeout(()=>toast('서버 시각을 확인하고 있어요…'),400);
+ let time;
+ try{time=await readServerTime()}
+ catch{
+  retryClock=action;
+  render('<article><h2>서버 시각을 확인할 수 없어요</h2><p>인터넷 연결을 확인하고 다시 시도해 주세요. 이 화면을 닫거나 새로고침하면 저장하지 않은 진도가 사라져요.</p>'+btn('sync','다시 확인하기','primary')+'</article>');
+  return;
+ }finally{
+  clearTimeout(wait);clearTimeout(toastTimer);$('#toast').textContent='';busy=false;
+ }
+ retryClock=null;
+ serverDate=schoolDate(time);
+ if(course&&refreshSchedule())return;
+ action(time);
+}
+function startApp(){
+ for(const d of days)courses[d]=loadDay(d);
+ selectDay(days.find(d=>due(d)===serverDate)||28);
+ home();
+}
 const schoolTime=t=>new Date(t).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour12:false});
 const storageKey=d=>'wordforest.december.v2.'+d;
 function previousEvents(d,steps){
@@ -59,7 +95,7 @@ function loadDay(d){
   events=JSON.parse(localStorage.getItem(storageKey(d)))??previousEvents(d,steps);
   events=events.filter(e=>steps.includes(e.k)&&Number.isFinite(Date.parse(e.time)));
  }catch{events=[];storageError=true}
- const practice=nowDate()<due(d);
+ const practice=serverDate<due(d);
  const records={};
  for(const e of events){
   if((schoolDate(e.time)<due(d))!==practice)continue;
@@ -70,16 +106,16 @@ function loadDay(d){
  return {ids,steps,events,practice,records,result,storageError,mem:records.mem?[]:shuffle(ids),
   recall:records.recall?[]:shuffle(ids),score:records.match?4000:0};
 }
-const courses=Object.fromEntries(days.map(d=>[d,loadDay(d)]));
+const courses={};
 let day,course,state,steps,ids,total;
 function selectDay(d){
  day=d;course=courses[d];state=course;
  ({steps,ids}=course);
  total=ids.length;
 }
-selectDay(days.find(d=>due(d)===nowDate())||28);
+
 function refreshSchedule(){
- const date=nowDate();
+ const date=serverDate;
  for(const d of days){
   if(courses[d].practice!==(date<due(d)))courses[d]=loadDay(d);
  }
@@ -89,10 +125,9 @@ function refreshSchedule(){
  home();toast('학습일이 바뀌었어요. 암기부터 다시 시작해 주세요.');
  return true;
 }
-function saveStage(k,result=null){
- const time=result?.time||new Date().toISOString();
+function saveStage(k,time,result=null){
  const pass=result?.pass??true;
- course.events.push({k,time,pass,result});
+ course.events.push({k,time,pass,result,source:'server'});
  if(pass)course.records[k]=true;
  try{
   localStorage.setItem(storageKey(day),JSON.stringify(course.events));
@@ -209,7 +244,7 @@ function home(){
  </button>`;
  }).join('')}</div>
  ${btn(next?'go:'+next:'result',(next?labels[next]+(next==='test'&&state.result?' 다시 도전':progress(next)&&next!=='match'?' 이어하기':' 시작하기'):'결과 보기')+icon('next'),'primary')}
- <p class="hint">${course.storageError?'기기 저장에 실패했어요. 기록 화면을 캡처해 주세요.':'학습 기록은 이 기기에 저장돼요. 진행 중인 단계는 새로고침하면 초기화돼요.'}</p>`);
+ <p class="hint">${course.storageError?'기기 저장에 실패했어요. 기록 화면을 캡처해 주세요.':'학습 기록은 이 기기에 저장돼요. 완료 시 서버 시각을 확인해요.'}</p>`);
 }
 function stageHeader(info,p){
  return `<div class="row top">${btn('home',icon('back')+' 코스')}<strong><small>${dayName(day)}${course.practice?' · 연습':''}</small>${labels[stage]}${reviewing()?' 복습':''}</strong><b>${info}</b></div>${bar(p)}`;
@@ -252,18 +287,21 @@ function answer(ok,el){
  $('#feedback').innerHTML=`<div class="enter"><b>다시 연습해요 · ${w.en} — ${w.ko}</b>${btn('again','다음 단어 '+icon('next'),'primary')}</div>`;
 }
 function complete(){
- if(refreshSchedule())return;
- saveStage(stage);
+ clearInterval(clock);
+ withServerTime(finishStage);
+}
+function finishStage(time){
+ saveStage(stage,time);
  const message=stage==='match'?'4,000점 달성!':labels[stage]+' 100% 완료!';
  home();toast(course.practice?'연습 완료 · 정규 학습 미인정':message);burst($('.hero'),true);
 }
 function matchStart(){
  begin('match');selected=null;state.score=0;pairs=shuffle(ids);
- end=Date.now()+180000;
+ end=performance.now()+180000;
  board();clock=setInterval(tick,200);
 }
 function tick(){
- const left=Math.ceil((end-Date.now())/1000);
+ const left=Math.ceil((end-performance.now())/1000);
  if(left<=0){
   const score=state.score;
   home();popup('시간이 끝났어요',`<p>${score}점 · 목표 4,000점</p>`+btn('startMatch','다시 도전','primary'));
@@ -324,15 +362,15 @@ function test(){
  <p>응답 완료 ${count} / ${total}</p></section>`);
  $('[data-act=prev]').disabled=!pos;
 }
-function submit(){
+function submit(time){
  const correct=questions.filter((q,i)=>answers[i]===q.id).length;
  const r={set:'영어 단어 암기',version:1,mem:100,recall:100,
  day,correct,total,
- score:Math.round(correct/total*1000)/10,pass:correct>=total*.8,time:new Date().toISOString()};
+ score:Math.round(correct/total*1000)/10,pass:correct>=total*.8,time};
  answers=questions=null;
  const kept=reviewing()&&correct<=course.result.correct;
  if(!kept)course.result=r;
- saveStage('test',r);
+ saveStage('test',time,r);
  result(r,kept);
 }
 function summary(r,title=dayName(day)){
@@ -341,7 +379,7 @@ function summary(r,title=dayName(day)){
  <h1>${Number(r.score)}점 · ${r.pass?'통과':'미통과'}</h1>
  <p>${Number(r.total)}문제 중 ${Number(r.correct)}개 정답</p>
  <p>암기 100% · 리콜 100%${r.total===120?'':' · 매칭 4,000점'}</p>
- <small>${new Date(r.time).toLocaleString('ko-KR')}</small></article>`;
+ <small>${new Date(r.time).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}</small></article>`;
 }
 function result(r,kept=false){
  state=course;
@@ -359,8 +397,12 @@ function go(k){
 }
 document.addEventListener('click',e=>{
  const el=e.target.closest('button[data-act]');
- if(!el||busy||refreshSchedule())return;
+ if(!el||busy)return;
  const [a,v]=el.dataset.act.split(':');
+ if(retryClock){
+  if(a==='sync')withServerTime(retryClock);
+  return;
+ }
  if(a==='say'||a==='slow')return speak(+v,a==='say'?1:.7);
  if(modal.open)modal.close();
  switch(a){
@@ -370,7 +412,7 @@ document.addEventListener('click',e=>{
   else home();break;
  case 'exit':answers=questions=null;home();break;
  case 'result':result(course.result);break;
- case 'go':go(v);break;
+ case 'go':withServerTime(()=>go(v));break;
  case 'flip':$('.flip').classList.toggle('turned');$('.actions').classList.remove('hidden');break;
  case 'know':case 'again':advance(a==='know');break;
  case 'pick':
@@ -390,12 +432,15 @@ document.addEventListener('click',e=>{
   else{pos=pos===total-1?answers.indexOf(null):pos+1;test()}
   break;
  case 'review':pos=0;test();break;
- case 'submit':submit();break;
- case 'day':selectDay(Number(v));home();break;
+ case 'submit':withServerTime(submit);break;
+ case 'day':withServerTime(()=>{selectDay(Number(v));home()});break;
  case 'history':historyPanel();break;
  case 'settings':popup('발음 설정','<p>암기와 리콜에서 새 단어를 자동으로 읽어요. 기기 내 영어 음성이 없으면 데이터를 사용할 수 있어요.</p>'+btn('auto','자동 발음 '+(auto?'끄기':'켜기'),'primary'));break;
  case 'auto':auto=!auto;toast('자동 발음 '+(auto?'켜짐':'꺼짐'));break;
  }
 });
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy)refreshSchedule()});
-home();
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&!busy&&!retryClock&&!modal.open&&stage==='home')withServerTime(home);
+});
+render('<p>서버 시각을 확인하고 있어요…</p>');
+withServerTime(startApp);
