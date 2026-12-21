@@ -26,7 +26,17 @@ function shuffle(a){
  for(let i=b.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}
  return b;
 }
-const state={mem:shuffle(ids),recall:shuffle(ids),score:0,result:null};
+const course={mem:shuffle(ids),recall:shuffle(ids),score:0,result:null};
+let state=course;
+const reviewing=()=>state!==course;
+function begin(k){
+ stage=k;
+ // Only the current stage may change during a review.
+ if(done(k)){
+  state={...course};
+  if(k==='mem'||k==='recall')state[k]=shuffle(ids);
+ }
+}
 let stage='home', busy=false, auto=false;
 const steps=['mem','recall','match','test'];
 const progress=k=>k==='test'?(state.result?.score||0):k==='match'?state.score:Math.floor(100*(60-state[k].length)/60);
@@ -77,6 +87,7 @@ function render(html){
  window.scrollTo(0,0);
 }
 function home(){
+ state=course;
  clearInterval(clock);stage='home';window.speechSynthesis?.cancel();
  const next=steps.find(k=>!done(k)), finished=steps.filter(done).length;
  render(`<section class="hero">
@@ -90,15 +101,15 @@ function home(){
  return `<button class="step" data-act="go:${k}" style="--tone:${['#169b67','#efa321','#8863db','#488ade'][i]}">
  <svg class="art" viewBox="0 0 58 58" aria-hidden="true">${art[k]}</svg>
  <span class="status">${done(k)?icon('check'):allowed(k)?icon('next'):icon('lock',17)}</span>
- <strong>${labels[k]}</strong><small>${k==='match'?'3분 · 4,000점':k==='test'?'60문제 · 80점 이상':'60단어 · 100%'}</small>
+ <strong>${labels[k]}</strong><small>${done(k)?'완료 · 복습하기':k==='match'?'3분 · 4,000점':k==='test'?'60문제 · 80점 이상':'60단어 · 100%'}</small>
  ${bar(k==='match'?value/40:value)}
  </button>`;
  }).join('')}</div>
- ${btn('go:'+(next||'test'),(next?labels[next]+(next==='test'&&state.result?' 다시 도전':progress(next)&&next!=='match'?' 이어하기':' 시작하기'):'결과 보기')+icon('next'),'primary')}
+ ${btn(next?'go:'+next:'result',(next?labels[next]+(next==='test'&&state.result?' 다시 도전':progress(next)&&next!=='match'?' 이어하기':' 시작하기'):'결과 보기')+icon('next'),'primary')}
  <p class="hint">순서대로 학습하면 테스트가 열려요. 중간 진도는 새로고침 시 사라져요.</p>`);
 }
 function stageHeader(info,p){
- return `<div class="row top">${btn('home',icon('back')+' 코스')}<strong>${labels[stage]}</strong><b>${info}</b></div>${bar(p)}`;
+ return `<div class="row top">${btn('home',icon('back')+' 코스')}<strong>${labels[stage]}${reviewing()?' 복습':''}</strong><b>${info}</b></div>${bar(p)}`;
 }
 function study(){
  const queue=state[stage],id=queue[0],w=words[id];
@@ -142,7 +153,7 @@ function complete(){
  home();toast(message);burst($('.hero'),true);
 }
 function matchStart(){
- stage='match';selected=null;state.score=0;pairs=shuffle(ids);
+ begin('match');selected=null;state.score=0;pairs=shuffle(ids);
  end=Date.now()+180000;
  board();clock=setInterval(tick,200);
 }
@@ -196,7 +207,7 @@ async function pair(el){
  }else for(const b of [el,first])b.classList.remove('wrong');
 }
 function testStart(){
- stage='test';pos=0;answers=Array(60).fill(null);
+ begin('test');pos=0;answers=Array(60).fill(null);
  questions=shuffle(ids).map(id=>({id,opts:choices(id)}));test();
 }
 function test(){
@@ -210,10 +221,12 @@ function test(){
 }
 function submit(){
  const correct=questions.filter((q,i)=>answers[i]===q.id).length;
- const r=state.result={set:'영어 단어 암기',version:1,mem:100,recall:100,
+ const r={set:'영어 단어 암기',version:1,mem:100,recall:100,
  match:state.score,correct,total:60,
  score:Math.round(correct/60*1000)/10,pass:correct>=48,time:new Date().toISOString()};
  answers=questions=null;
+ if(reviewing()&&correct<=course.result.correct)return result(r,true);
+ course.result=r;
  try{localStorage.setItem(resultKey,JSON.stringify(r))}
  catch{toast('저장 실패 · 화면을 캡처해 주세요.');r.unsaved=true}
  result(r);
@@ -225,18 +238,19 @@ function summary(r){
  <p>암기 100% · 리콜 100% · 매칭 4,000점</p>
  <small>${new Date(r.time).toLocaleString('ko-KR')}</small></article>`;
 }
-function result(r){
+function result(r,kept=false){
+ state=course;
  stage='result';
- render(summary(r)+`<p>${r.unsaved?'저장 실패 · 결과를 캡처하세요.':'이 브라우저에 최종 결과를 저장했어요.'}</p>`+btn('home','코스로 돌아가기','primary')+btn('retry','테스트 다시 보기','plain'));
+ const note=kept?`이번 복습 결과예요. 기존 ${course.result.score}점과 통과 상태는 유지돼요.`:r.unsaved?'저장 실패 · 결과를 캡처하세요.':'이 브라우저에 최종 결과를 저장했어요.';
+ render(summary(r)+`<p>${note}</p>`+btn('home','코스로 돌아가기','primary')+btn('retry','테스트 다시 보기','plain'));
  if(r.pass)burst($('article'),true);
 }
 function go(k){
  if(!allowed(k))return toast('앞 단계를 먼저 완료하세요.');
- if(k==='test'&&done(k))return result(state.result);
- if(done(k))return toast('완료한 단계예요. 단어장에서 복습할 수 있어요.');
+ if(done(k)&&k==='test')return popup('테스트 복습','<p>기존 통과 기록은 유지돼요. 더 높은 점수를 받으면 기록을 갱신해요.</p>'+btn('startTest','복습 시작','primary'));
  if(k==='match')return popup('매칭 도전','<p>3분 안에 영어와 뜻을 40쌍 연결하세요. 한 쌍에 100점이며, 틀려도 감점은 없어요.</p>'+btn('startMatch','시작하기','primary'));
  if(k==='test')return popup('테스트','<p>60문제 중 48개 이상 맞히면 통과해요. 제출하면 이전 결과가 교체돼요.</p>'+btn('startTest','응시하기','primary'));
- stage=k;study();
+ begin(k);study();
 }
 document.addEventListener('click',e=>{
  const el=e.target.closest('button[data-act]');
@@ -247,9 +261,10 @@ document.addEventListener('click',e=>{
  switch(a){
  case 'close':break;
  case 'home':
-  if(stage==='match'||stage==='test')popup('코스로 돌아갈까요?','<p>진행 중인 '+labels[stage]+' 기록이 사라져요.</p>'+btn('exit','나가기','primary'));
+  if(stage==='match'||stage==='test')popup('코스로 돌아갈까요?',(reviewing()?'<p>이번 복습만 종료하고 기존 완료 기록은 유지해요.</p>':'<p>진행 중인 '+labels[stage]+' 기록이 사라져요.</p>')+btn('exit','나가기','primary'));
   else home();break;
  case 'exit':answers=questions=null;home();break;
+ case 'result':result(course.result);break;
  case 'go':go(v);break;
  case 'flip':$('.flip').classList.toggle('turned');$('.actions').classList.remove('hidden');break;
  case 'know':case 'again':advance(a==='know');break;
