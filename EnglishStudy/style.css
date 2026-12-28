@@ -89,7 +89,8 @@ main:not(:has(.hero)){max-width:640px}
 .pairs .right{animation:pop .3s ease-out}
 @keyframes pop{45%{transform:scale(1.05);box-shadow:0 0 24px #8cd35399}}
 #score{position:relative}
-#score.gain:after{content:"+100";position:absolute;left:110%;color:#10975c;animation:gain .65s ease-out forwards}
+#score span{position:absolute;left:110%;white-space:nowrap;color:#10975c;animation:gain .65s ease-out forwards}
+#score .loss{color:#c43926}
 @keyframes gain{from{opacity:0;transform:scale(.65)}30%{opacity:1;transform:scale(1.1)}to{opacity:0;transform:translateY(-25px)}}
 .reverse{transform:rotateY(180deg);background:#fff6d7}
 .audio{justify-content:center}

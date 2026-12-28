@@ -182,7 +182,7 @@ const progress=k=>k==='test'?(state.result?.score||0):k==='match'?state.score:Ma
 const done=k=>k==='test'?!!state.result?.pass:k==='match'?progress(k)>=4000:!state[k].length;
 const allowed=k=>steps.includes(k)&&steps.slice(0,steps.indexOf(k)).every(done);
 const btn=(act,title,css='')=>`<button class="${css}" data-act="${act}">${title}</button>`;
-const bar=p=>`<div class="bar"><i style="width:${p}%"></i></div>`;
+const bar=p=>`<div class="bar"><i style="width:${Math.max(0,p)}%"></i></div>`;
 let toastTimer, clock, end, pairs, selected, questions, answers, pos;
 function toast(t){
  $('#toast').textContent=t;clearTimeout(toastTimer);
@@ -325,9 +325,10 @@ function tick(){
  return true;
 }
 function board(){
+ if(!pairs.length)pairs=shuffle(ids);
  const five=pairs.splice(0,5);
  render(stageHeader('<span class="timer"></span>',state.score/40)+`<div class="row heading"><h2 id="score">${state.score}점</h2>목표 4,000점</div>
- <p>영어와 뜻이 맞는 두 카드를 선택하세요.</p>
+ <p>영어와 뜻을 연결하세요. 정답 +100점 · 오답 -100점</p>
  <div class="pairs enter">${['en','ko'].map(side=>'<div>'+shuffle(five).map(id=>btn(side+':'+id,words[id][side])).join('')+'</div>').join('')}</div>`);
  tick();
 }
@@ -342,14 +343,18 @@ async function pair(el){
  const first=selected;selected=null;busy=true;
  const ok=first.dataset.act.split(':')[1]===id;
  for(const b of [el,first])b.classList.add(ok?'right':'wrong');
+ state.score+=ok?100:-100;
+ const score=$('#score');
+ score.textContent=state.score+'점';
+ if(!reduced.matches){
+  const delta=document.createElement('span');
+  delta.className=ok?'gain':'loss';
+  delta.textContent=ok?'+100':'-100';
+  score.append(delta);
+  delta.onanimationend=()=>delta.remove();
+ }
+ $('.bar i').style.width=Math.max(0,state.score/40)+'%';
  if(ok){
-  state.score+=100;
-  $('#score').textContent=state.score+'점';
-  if(!reduced.matches){
-   $('#score').classList.add('gain');
-   $('#score').onanimationend=e=>e.currentTarget.classList.remove('gain');
-  }
-  $('.bar i').style.width=state.score/40+'%';
   burst(el);burst(first);
   clearInterval(clock);
  }
@@ -359,7 +364,7 @@ async function pair(el){
  if(ok){
   for(const b of [el,first])b.disabled=true;
   if(done('match'))return complete();
-  if(state.score%500===0)board();
+  if(!$('.pairs button:enabled'))board();
   if(stage==='match')clock=setInterval(tick,200);
  }else for(const b of [el,first])b.classList.remove('wrong');
 }
@@ -405,7 +410,7 @@ function result(r,kept=false){
 function go(k){
  if(!allowed(k))return toast('앞 단계를 먼저 완료하세요.');
  if(done(k)&&k==='test')return popup('테스트 복습','<p>기존 통과 기록은 유지돼요. 더 높은 점수를 받으면 기록을 갱신해요.</p>'+btn('startTest','복습 시작','primary'));
- if(k==='match')return popup('매칭 도전','<p>3분 안에 영어와 뜻을 40쌍 연결하세요. 한 쌍에 100점이며, 틀려도 감점은 없어요.</p>'+btn('startMatch','시작하기','primary'));
+ if(k==='match')return popup('매칭 도전','<p>3분 안에 4,000점을 모으세요. 한 쌍을 맞히면 100점을 얻고, 틀릴 때마다 100점을 잃어요. 0점 아래로도 내려갈 수 있어요.</p>'+btn('startMatch','시작하기','primary'));
  if(k==='test')return popup('테스트',`<p>${total}문제 중 ${total*.8}개 이상 맞히면 통과해요. 제출하면 이전 결과가 교체돼요.</p>`+btn('startTest','응시하기','primary'));
  begin(k);study();
 }
