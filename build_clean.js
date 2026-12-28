@@ -1451,6 +1451,8 @@ function activityDownload(title,date){
   file='english-vocabulary-guide.pdf';label='교사용 안내 PDF 다운로드';filename='영어단어 공부 교사용 수업 안내.pdf';
  }else if(title==='교과서 표지 꾸미기 대회'){
   file='textbook-cover-guide.pdf';label='교과서 꾸미기 안내 PDF 다운로드';filename='교과서 꾸미기 안내.pdf';
+ }else if(date==='2026-12-30'&&title==='댄스영상 및 졸업영상 마무리 및 제출'){
+  file='video-submission-dec30.pdf';label='영상 제출 안내 PDF 다운로드';filename='댄스 영상 및 졸업 영상 제출 안내.pdf';
  }else if(title==='댄스영상 제작 회의'||title==='졸업영상 제작 회의'){
   file=title==='댄스영상 제작 회의'?'dance-meeting.pdf':'graduation-meeting.pdf';
   label='회의 기록지 PDF 다운로드';filename=title+' 기록지.pdf';
