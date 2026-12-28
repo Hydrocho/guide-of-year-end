@@ -30,7 +30,12 @@ const dayName=d=>'12월 '+d+'일'+(d===31?' 총정리':'');
 // The school schedule is fixed to December 2026 in Korea.
 const due=d=>'2026-12-'+d;
 const schoolDate=t=>new Date(Date.parse(t)+9*3600000).toISOString().slice(0,10);
-let serverDate=null, retryClock=null;
+let serverDate=null, retryClock=null, midnightTimer;
+function checkDate(){
+ if(retryClock||document.hidden)return;
+ if(busy){setTimeout(checkDate,500);return}
+ withServerTime(()=>{});
+}
 async function readServerTime(){
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),6500);
@@ -52,22 +57,51 @@ async function withServerTime(action){
  try{time=await readServerTime()}
  catch{
   retryClock=action;
-  render('<article><h2>서버 시각을 확인할 수 없어요</h2><p>인터넷 연결을 확인하고 다시 시도해 주세요. 이 화면을 닫거나 새로고침하면 저장하지 않은 진도가 사라져요.</p>'+btn('sync','다시 확인하기','primary')+'</article>');
+  if(!$('#clockError')){
+   if(modal.open)modal.close();
+   main.hidden=true;
+   main.insertAdjacentHTML('afterend','<article id="clockError"><h2>서버 시각을 확인할 수 없어요</h2><p>인터넷 연결을 확인하고 다시 시도해 주세요. 새로고침하면 저장하지 않은 진도가 사라져요.</p>'+btn('sync','다시 확인하기','primary')+'</article>');
+  }
   return;
  }finally{
   clearTimeout(wait);clearTimeout(toastTimer);$('#toast').textContent='';busy=false;
  }
  retryClock=null;
+ $('#clockError')?.remove();main.hidden=false;
+ const previous=serverDate;
  serverDate=schoolDate(time);
- if(course&&refreshSchedule())return;
+ clearTimeout(midnightTimer);
+ midnightTimer=setTimeout(checkDate,Date.parse(serverDate+'T00:00:00+09:00')+86400000-Date.parse(time)+100);
+ if(previous&&previous!==serverDate){
+  if(modal.open)modal.close();
+  answers=questions=selected=null;
+  startApp(false);
+  popup('날짜가 바뀌었어요','<p>'+todayText()+'. '+availability()+'</p>'+btn('close','확인','primary'));
+  return;
+ }
  action(time);
 }
-function startApp(){
+function todayText(){
+ const [y,m,d]=serverDate.split('-').map(Number);
+ return '한국 시간 기준 오늘은 '+y+'년 '+m+'월 '+d+'일입니다';
+}
+function availability(){
+ return day?'오늘은 '+dayName(day)+' 활동만 할 수 있어요.':'오늘은 예정된 활동이 없어요.';
+}
+function dateNotice(d){
+ popup('학습 날짜가 달라요','<p>'+todayText()+'.</p><p>'+dayName(d)+' 활동은 지정일에만 참여할 수 있어요. '+availability()+'</p>'+btn('close','확인','primary'));
+}
+function startApp(checkLink=true){
  for(const d of days)courses[d]=loadDay(d);
  const requested=new URLSearchParams(location.search).get('day');
  const linkedDay=days.find(d=>String(d)===requested);
- selectDay(linkedDay??days.find(d=>due(d)===serverDate)??28);
+ day=days.find(d=>due(d)===serverDate);
+ course=state=courses[day];
+ steps=course?.steps??[];
+ ids=course?.ids??[];
+ total=ids.length;
  home();
+ if(checkLink&&linkedDay&&linkedDay!==day)dateNotice(linkedDay);
 }
 const schoolTime=t=>new Date(t).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour12:false});
 const storageKey=d=>'wordforest.december.v2.'+d;
@@ -97,37 +131,19 @@ function loadDay(d){
   events=JSON.parse(localStorage.getItem(storageKey(d)))??previousEvents(d,steps);
   events=events.filter(e=>steps.includes(e.k)&&Number.isFinite(Date.parse(e.time)));
  }catch{events=[];storageError=true}
- const practice=serverDate<due(d);
  const records={};
  for(const e of events){
   if(e.deck!==deckId)continue;
-  if((schoolDate(e.time)<due(d))!==practice)continue;
+  if(schoolDate(e.time)!==due(d))continue;
   if(!steps.slice(0,steps.indexOf(e.k)).every(k=>records[k]))continue;
   if(e.pass&&(e.k!=='test'||e.result))records[e.k]=true;
   if(e.result&&(!result?.pass||e.result.correct>result.correct))result=e.result;
  }
- return {ids,steps,events,practice,records,result,storageError,mem:records.mem?[]:shuffle(ids),
+ return {ids,steps,events,records,result,storageError,mem:records.mem?[]:shuffle(ids),
   recall:records.recall?[]:shuffle(ids),score:records.match?4000:0};
 }
 const courses={};
 let day,course,state,steps,ids,total;
-function selectDay(d){
- day=d;course=courses[d];state=course;
- ({steps,ids}=course);
- total=ids.length;
-}
-
-function refreshSchedule(){
- const date=serverDate;
- for(const d of days){
-  if(courses[d].practice!==(date<due(d)))courses[d]=loadDay(d);
- }
- if(course===courses[day])return false;
- selectDay(day);
- if(modal.open)modal.close();
- home();toast('학습일이 바뀌었어요. 암기부터 다시 시작해 주세요.');
- return true;
-}
 function saveStage(k,time,result=null){
  const pass=result?.pass??true;
  course.events.push({k,time,pass,result,deck:deckId,source:'server'});
@@ -227,22 +243,23 @@ function home(){
  state=course;
  clearInterval(clock);stage='home';window.speechSynthesis?.cancel();
  const next=steps.find(k=>!done(k)), finished=steps.filter(done).length;
- render(`<section class="hero">
+ const header=`<section class="hero">
  <div class="light"></div><span class="tag">${icon('leaf',16)} 영어 단어장</span>
  <h1>영어 단어 암기</h1>
  </section>
  <div class="dates" role="group" aria-label="학습일 선택">${days.map(d=>{
- const c=courses[d],count=c.practice?0:Object.keys(c.records).length;
- return `<button data-act="day:${d}" aria-pressed="${day===d}"><strong>12월 ${d}일</strong><small>${d===31?'총정리':'60단어'} · ${c.practice?'연습':count===c.steps.length?'완료':count+'/'+c.steps.length}</small></button>`;
- }).join('')}</div>
- <div class="row heading"><h2>${day===31?'총정리 · 120단어':day===28?'Day 17·18':'Day 19·20'}</h2><b>${finished} / ${steps.length} ${course.practice?'연습 진행':'단계 완료'}</b></div>
- ${course.practice?'<div class="practice">지금은 연습만 가능해요. 12월 '+day+'일 이후에 암기부터 다시 진행해야 인정돼요.</div>':''}
+ const c=courses[d],count=Object.keys(c.records).length;
+ return `<button data-act="day:${d}" aria-pressed="${day===d}"><strong>12월 ${d}일</strong><small>${d===31?'총정리':'60단어'} · ${day===d?'오늘':count===c.steps.length?'완료':'잠김'}</small></button>`;
+ }).join('')}</div>`;
+ if(!course)return render(header+`<article><h2>오늘은 예정된 활동이 없어요</h2><p>${todayText()}.</p><p>학습은 각 지정일에만 가능합니다.</p>${btn('history','학습 기록 보기','plain')}</article>`);
+ render(header+`
+ <div class="row heading"><h2>${day===31?'총정리 · 120단어':day===28?'Day 17·18':'Day 19·20'}</h2><b>${finished} / ${steps.length} 단계 완료</b></div>
  <div class="grid enter ${day===31?'finalDay':''}">${steps.map((k,i)=>{
  const value=progress(k);
  return `<button class="step" data-act="go:${k}" style="--tone:${['#169b67','#efa321','#8863db','#488ade'][i]}">
  <svg class="art" viewBox="0 0 58 58" aria-hidden="true">${art[k]}</svg>
  <span class="status">${done(k)?icon('check'):allowed(k)?icon('next'):icon('lock',17)}</span>
- <strong>${labels[k]}</strong><small>${done(k)?(course.practice?'연습 · 다시 하기':'완료 · 복습하기'):k==='match'?'3분 · 4,000점':k==='test'?total+'문제 · 80점 이상':total+'단어 · 100%'}</small>
+ <strong>${labels[k]}</strong><small>${done(k)?'완료 · 복습하기':k==='match'?'3분 · 4,000점':k==='test'?total+'문제 · 80점 이상':total+'단어 · 100%'}</small>
  ${bar(k==='match'?value/40:value)}
  </button>`;
  }).join('')}</div>
@@ -250,7 +267,7 @@ function home(){
  <p class="hint">${course.storageError?'기기 저장에 실패했어요. 기록 화면을 캡처해 주세요.':'학습 기록은 이 기기에 저장돼요. 완료 시 서버 시각을 확인해요.'}</p>`);
 }
 function stageHeader(info,p){
- return `<div class="row top">${btn('home',icon('back')+' 코스')}<strong><small>${dayName(day)}${course.practice?' · 연습':''}</small>${labels[stage]}${reviewing()?' 복습':''}</strong><b>${info}</b></div>${bar(p)}`;
+ return `<div class="row top">${btn('home',icon('back')+' 코스')}<strong><small>${dayName(day)}</small>${labels[stage]}${reviewing()?' 복습':''}</strong><b>${info}</b></div>${bar(p)}`;
 }
 function study(){
  const queue=state[stage],id=queue[0],w=words[id];
@@ -307,7 +324,7 @@ function complete(){
 function finishStage(time){
  saveStage(stage,time);
  const message=stage==='match'?'4,000점 달성!':labels[stage]+' 100% 완료!';
- home();toast(course.practice?'연습 완료 · 정규 학습 미인정':message);burst($('.hero'),true);
+ home();toast(message);burst($('.hero'),true);
 }
 function matchStart(){
  begin('match');selected=null;state.score=0;pairs=shuffle(ids);
@@ -315,6 +332,7 @@ function matchStart(){
  board();clock=setInterval(tick,200);
 }
 function tick(){
+ if(retryClock)return false;
  const left=Math.ceil((end-performance.now())/1000);
  if(left<=0){
   const score=state.score;
@@ -393,7 +411,6 @@ function submit(time){
  result(r,kept);
 }
 function summary(r,title=dayName(day)){
- if(course.practice)title+=' · 연습 (미인정)';
  return `<article><b>영어 단어 암기 · ${title}</b>
  <h1>${Number(r.score)}점 · ${r.pass?'통과':'미통과'}</h1>
  <p>${Number(r.total)}문제 중 ${Number(r.correct)}개 정답</p>
@@ -443,8 +460,8 @@ document.addEventListener('click',e=>{
   }else answer(+v===state.recall[0],el);
   break;
  case 'en':case 'ko':pair(el);break;
- case 'startMatch':matchStart();break;
- case 'startTest':case 'retry':testStart();break;
+ case 'startMatch':withServerTime(matchStart);break;
+ case 'startTest':case 'retry':withServerTime(testStart);break;
  case 'prev':pos--;test();break;
  case 'next':
   if(pos===total-1&&!answers.includes(null))popup('제출할까요?',`<p>${total}문제에 모두 응답했어요.</p>`+btn('submit','제출하고 채점하기','primary')+btn('review','처음부터 검토','plain'));
@@ -453,19 +470,14 @@ document.addEventListener('click',e=>{
  case 'review':pos=0;test();break;
  case 'submit':withServerTime(submit);break;
  case 'day':withServerTime(()=>{
-  selectDay(Number(v));
-  const url=new URL(location.href);
-  url.searchParams.set('day',day);
-  history.replaceState(null,'',url);
-  home();
+  if(Number(v)!==day)dateNotice(Number(v));
+  else home();
  });break;
  case 'history':historyPanel();break;
  case 'settings':popup('발음 설정','<p>암기와 리콜에서 새 단어를 자동으로 읽어요. 기기 내 영어 음성이 없으면 데이터를 사용할 수 있어요.</p>'+btn('auto','자동 발음 '+(auto?'끄기':'켜기'),'primary'));break;
  case 'auto':auto=!auto;toast('자동 발음 '+(auto?'켜짐':'꺼짐'));break;
  }
 });
-document.addEventListener('visibilitychange',()=>{
- if(!document.hidden&&!busy&&!retryClock&&!modal.open&&stage==='home')withServerTime(home);
-});
+document.addEventListener('visibilitychange',checkDate);
 render('<p>서버 시각을 확인하고 있어요…</p>');
-withServerTime(startApp);
+withServerTime(()=>startApp());
