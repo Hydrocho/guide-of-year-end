@@ -2116,7 +2116,7 @@ const weeks = [
               "school": "",
               "personal": "",
               "type": "",
-              "storageSlot": 8
+              "storageSlot": 7
             },
             {
               "start": 6,
@@ -2916,14 +2916,14 @@ function updateChangeStatus(){
 const publicKey='sb_publishable_89NqMnrNysVre943b1NDuA_8lhSksUZ';
 async function dbRpc(name,args){
  const controller=new AbortController();
- const timer=setTimeout(()=>controller.abort(),10000);
+ const timer=setTimeout(()=>controller.abort(),name==='save'?20000:10000);
  try{
   const response=await fetch('https://evvdcntejoxrhtnorwhh.supabase.co/rest/v1/rpc/year_end_2026_'+name,{
    method:'POST',headers:{apikey:publicKey,'Content-Type':'application/json'},
    body:JSON.stringify(args),signal:controller.signal,cache:'no-store'
   });
-  const data=await response.json();
-  if(!response.ok)throw Error(data.message||'DB request failed');
+  const data=await response.json().catch(()=>null);
+  if(!response.ok||data===null)throw Object.assign(new Error(data?.message||'DB request failed'),{status:response.status,code:data?.code});
   return data;
  }finally{clearTimeout(timer)}
 }
@@ -2946,6 +2946,29 @@ function applySnapshot(snapshot){
  for(const [key,parts] of groupedRules){
   if(!Object.hasOwn(state,key))baseline.set(key,groupText(parts,baseline));
  }
+}
+function transientError(error){
+ return error.name==='AbortError'||error instanceof TypeError||error.status>=500||error.status===408||error.status===200;
+}
+async function saveRevision(args){
+ try{return await dbRpc('save',args)}
+ catch(error){
+  if(!transientError(error))throw error;
+  el('fileStatus').textContent='저장 응답을 받지 못해 DB에서 확인 중입니다.';
+  const latest=await dbRpc('read',{});
+  if(!validSnapshot(latest)||latest.version<args.base_version)throw error;
+  if(latest.version>args.base_version)throw Error('year_end_version_conflict');
+  // The server checks the base version under lock, including on retry.
+  return dbRpc('save',args);
+ }
+}
+function saveFailure(error){
+ if(error.name==='AbortError')return 'DB 응답 시간이 초과되었습니다.';
+ if(error instanceof TypeError)return 'DB에 연결할 수 없습니다. 네트워크를 확인해 주세요.';
+ if(error.message==='Invalid year-end field')return '저장할 수 없는 항목이 있습니다. 각 항목은 16,000자까지 입력할 수 있습니다.';
+ if(error.message==='Invalid year-end revision')return '작성자 이름과 전체 수정 분량을 확인해 주세요.';
+ if(error.message==='Latest revision unavailable')return 'DB의 최신 저장본을 확인하지 못했습니다.';
+ return 'DB 저장 오류 ('+[error.status,error.code].filter(Boolean).join(' / ')+').';
 }
 // A stale submission must be reviewed against the current revision before another write.
 let needsRevisionCheck=false;
@@ -3015,7 +3038,9 @@ el('nameForm').onsubmit=async event=>{
    await reviewRevision();
    return;
   }
-  const data=await dbRpc('save',{base_version:dbVersion,editor,delta:Object.fromEntries(pending),save_password:password.value});
+  el('fileStatus').textContent='DB에 저장 중입니다.';
+  const data=await saveRevision({base_version:dbVersion,editor,delta:Object.fromEntries(pending),save_password:password.value});
+  if(data.version!==dbVersion+1)throw Error('Latest revision unavailable');
   dbVersion=data.version;
   for(const [key,value] of pending)baseline.set(key,value);
   displayedSnapshot={version:dbVersion,state:{...displayedSnapshot.state,...Object.fromEntries(pending)}};
@@ -3031,9 +3056,9 @@ el('nameForm').onsubmit=async event=>{
    return;
   }
   if(error.message==='year_end_version_conflict'){
-   try{await reviewRevision();return}catch{ /* keep the draft and require a fresh read */ }
+   try{await reviewRevision();return}catch(reviewError){error=reviewError}
   }
-  el('fileStatus').textContent='DB 저장을 확인하지 못했습니다. 편집 내용을 유지합니다. 연결이 복구되면 다시 시도해 주세요.';
+  el('fileStatus').textContent=saveFailure(error)+' 편집 내용을 유지합니다. 다시 시도해 주세요.';
  }finally{
   saving=false;
   el('cancelSave').disabled=false;
@@ -3345,7 +3370,10 @@ async function openSchedule(embedded){
  const cached=readStored(cacheKey),draft=readStored(draftKey);
  const available=validSnapshot(cached)&&cached.version>embedded.version?cached:embedded;
  const restoring=validSnapshot(draft?.base)&&draft.delta&&typeof draft.delta==='object'&&Object.values(draft.delta).every(v=>typeof v==='string');
- if(restoring)for(const [key,value] of Object.entries(draft.delta))pending.set(key,value);
+ if(restoring)for(const [key,value] of Object.entries(draft.delta)){
+  const field=key.replace('activity/2026-12-29/8/','activity/2026-12-29/7/');
+  pending.set(field,value);
+ }
  applySnapshot(restoring?draft.base:available);
  if(!openLinkedActivity())initialize(new Date());
  if(restoring)el('fileStatus').textContent='이 탭의 임시 수정을 복원했습니다.';
