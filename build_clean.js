@@ -1317,7 +1317,7 @@ document.getElementById('accessForm').onsubmit=async event=>{
   if(tab.id==='graduation-tab'){
     const frame=document.createElement('iframe');
     frame.title='졸업식 구입 희망 물품';
-    frame.src='graduation/index.html?v=7';
+    frame.src='graduation/index.html?v=8';
     document.getElementById('graduation').replaceChildren(frame);
   }
   accessDialog.close();

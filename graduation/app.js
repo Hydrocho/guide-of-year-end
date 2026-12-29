@@ -7,7 +7,7 @@ const format=n=>n.toLocaleString('ko-KR');
 const endpoint='https://evvdcntejoxrhtnorwhh.supabase.co';
 const dialog=$('editor'), form=$('entry');
 const amount=i=>i.price*i.qty+i.shipping;
-let rows=[],past=false,loaded=false,busy=false,editing=null,refreshPending=false;
+let rows=typeof graduationSnapshot==="undefined"?[]:graduationSnapshot.slice(),past=false,loaded=false,busy=false,editing=null,refreshPending=false;
 let message='목록을 불러오는 중입니다.',error=false;
 function safeURL(url){
   if(!/^https?:\/\/[^\s]+$/i.test(url))return false;
@@ -76,7 +76,7 @@ function controls(){
   $('add').disabled=busy||!loaded;
   $('submit').disabled=$('cancel').disabled=busy;
   form.querySelectorAll('input').forEach(input=>input.readOnly=busy);
-  body.querySelectorAll('td:last-child button,.submission input').forEach(control=>control.disabled=busy);
+  body.querySelectorAll('td:last-child button,.submission input').forEach(control=>control.disabled=busy||!loaded);
 }
 function draw(){
   $('current').setAttribute('aria-pressed',!past);
@@ -236,7 +236,7 @@ async function sync(change){
       row_conflict:'이미 저장되었거나 다른 사람이 변경한 물품입니다. 최신 목록을 확인하세요.',
       duplicate_item:'같은 내용의 물품이 이미 등록돼 있습니다.',
       size_limit:'최대 500개까지 등록할 수 있습니다.'
-    }[e.message]||(change?'저장 결과를 확인할 수 없습니다. 새로고침 후 확인하세요.':'목록을 불러오지 못했습니다. 새로고침을 눌러 주세요.');
+    }[e.message]||(change?'저장 결과를 확인할 수 없습니다. 새로고침 후 확인하세요.':'DB에 연결할 수 없어 저장본을 표시합니다. 연결 후 새로고침을 눌러 주세요.');
     if(change&&dialog.open)$('warning').textContent=reason;
     status(reason,true);
     if(e.message==='row_conflict'||e.message==='duplicate_item')refreshPending=true;
