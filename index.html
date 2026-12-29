@@ -2171,7 +2171,7 @@ const weeks = [
               "period": "5~6교시",
               "title": "댄스영상 및 졸업영상 마무리 및 제출",
               "area": "예술(A)",
-              "description": "(1) 모둠별로 완성 영상을 끝까지 재생하며 오류(소리, 자막, 빠진 장면)를 확인합니다.\n(2) 댄스 영상과 졸업 영상의 최종본을 USB에 담아 12월 30일(수) 오후 4시까지 3학년부 조광근 선생님께 제출합니다.",
+              "description": "(1) 모둠별로 완성 영상을 끝까지 재생하며 오류(소리, 자막, 빠진 장면)를 확인합니다.\n(2) 12월 30일(수)에 댄스 영상과 졸업 영상의 최종본을 다음 두 방법 중 하나로 제출하세요.\n① USB 직접 제출 — 오후 4시까지 두 영상을 USB에 담아 3학년부 조광근 선생님께 제출하세요.\n② 이메일 제출 — 오후 3시 10분까지 두 영상 파일을 첨부해 hydrocho@goedu.kr로 보내세요.\n※ 이메일을 보낸 뒤에는 오후 4시 전에 반드시 조광근 선생님을 찾아가 두 영상이 잘 재생되는지 확인받고 귀가하세요.",
               "school": "",
               "personal": "별도 준비 없음",
               "type": "creative"
@@ -2491,7 +2491,8 @@ function activityDownload(title,date){
  }else if(title==='교과서 표지 꾸미기 대회'){
   file='textbook-cover-guide.pdf';label='교과서 꾸미기 안내 PDF 다운로드';filename='교과서 꾸미기 안내.pdf';
  }else if(date==='2026-12-30'&&title==='댄스영상 및 졸업영상 마무리 및 제출'){
-  file='video-submission-dec30.pdf?v=2';label='영상 제출 안내 PDF 다운로드';filename='댄스 영상 및 졸업 영상 제출 안내.pdf';
+  file='video-submission-dec30.pdf?v=2';label='① USB 제출 안내 PDF 다운로드';filename='댄스 영상 및 졸업 ① USB 제출 안내.pdf';
+  additionalLink=' <a class="guide-download" href="./video-submission-options-dec30.pdf" download="댄스 영상 및 졸업 영상 제출 방법 안내.pdf">② USB·이메일 제출 방법 PDF 다운로드</a>';
  }else if(title==='댄스영상 제작 회의'||title==='졸업영상 제작 회의'){
   file=title==='댄스영상 제작 회의'?'dance-meeting.pdf':'graduation-meeting.pdf';
   label='회의 기록지 PDF 다운로드';filename=title+' 기록지.pdf';
@@ -2501,7 +2502,7 @@ function activityDownload(title,date){
  return '<a class="guide-download" href="./'+file+'" download="'+filename+'">'+label+'</a>'+additionalLink;
 }
 function noticeBodyHtml(text){
- let html=escapeText(text);
+ let html=escapeText(text).replaceAll('hydrocho@goedu.kr','<a href="mailto:hydrocho@goedu.kr">hydrocho@goedu.kr</a>');
  for(const url of [28,30].flatMap(englishLinks)){
   html=html.replaceAll(url,'<a href="'+url+'">'+url+'</a>');
  }

@@ -1452,7 +1452,8 @@ function activityDownload(title,date){
  }else if(title==='교과서 표지 꾸미기 대회'){
   file='textbook-cover-guide.pdf';label='교과서 꾸미기 안내 PDF 다운로드';filename='교과서 꾸미기 안내.pdf';
  }else if(date==='2026-12-30'&&title==='댄스영상 및 졸업영상 마무리 및 제출'){
-  file='video-submission-dec30.pdf?v=2';label='영상 제출 안내 PDF 다운로드';filename='댄스 영상 및 졸업 영상 제출 안내.pdf';
+  file='video-submission-dec30.pdf?v=2';label='① USB 제출 안내 PDF 다운로드';filename='댄스 영상 및 졸업 ① USB 제출 안내.pdf';
+  additionalLink=' <a class="guide-download" href="./video-submission-options-dec30.pdf" download="댄스 영상 및 졸업 영상 제출 방법 안내.pdf">② USB·이메일 제출 방법 PDF 다운로드</a>';
  }else if(title==='댄스영상 제작 회의'||title==='졸업영상 제작 회의'){
   file=title==='댄스영상 제작 회의'?'dance-meeting.pdf':'graduation-meeting.pdf';
   label='회의 기록지 PDF 다운로드';filename=title+' 기록지.pdf';
@@ -1462,7 +1463,7 @@ function activityDownload(title,date){
  return '<a class="guide-download" href="./'+file+'" download="'+filename+'">'+label+'</a>'+additionalLink;
 }
 function noticeBodyHtml(text){
- let html=escapeText(text);
+ let html=escapeText(text).replaceAll('hydrocho@goedu.kr','<a href="mailto:hydrocho@goedu.kr">hydrocho@goedu.kr</a>');
  for(const url of [28,30].flatMap(englishLinks)){
   html=html.replaceAll(url,'<a href="'+url+'">'+url+'</a>');
  }
