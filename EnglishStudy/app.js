@@ -26,6 +26,9 @@ function shuffle(a){
  return b;
 }
 const days=[28,30,31];
+const passPercent=90;
+const minimumCorrect=count=>Math.ceil(count*passPercent/100);
+const keepPass=(prior,next)=>prior?.pass&&(!next.pass||next.correct<=prior.correct);
 const dayName=d=>'12월 '+d+'일'+(d===31?' 총정리':'');
 // The school schedule is fixed to December 2026 in Korea.
 const due=d=>'2026-12-'+d;
@@ -137,7 +140,7 @@ function loadDay(d){
   if(schoolDate(e.time)!==due(d))continue;
   if(!steps.slice(0,steps.indexOf(e.k)).every(k=>records[k]))continue;
   if(e.pass&&(e.k!=='test'||e.result))records[e.k]=true;
-  if(e.result&&(!result?.pass||e.result.correct>result.correct))result=e.result;
+  if(e.result&&!keepPass(result,e.result))result=e.result;
  }
  return {ids,steps,events,records,result,storageError,mem:records.mem?[]:shuffle(ids),
   recall:records.recall?[]:shuffle(ids),score:records.match?4000:0};
@@ -259,7 +262,7 @@ function home(){
  return `<button class="step" data-act="go:${k}" style="--tone:${['#169b67','#efa321','#8863db','#488ade'][i]}">
  <svg class="art" viewBox="0 0 58 58" aria-hidden="true">${art[k]}</svg>
  <span class="status">${done(k)?icon('check'):allowed(k)?icon('next'):icon('lock',17)}</span>
- <strong>${labels[k]}</strong><small>${done(k)?'완료 · 복습하기':k==='match'?'3분 · 4,000점':k==='test'?total+'문제 · 80점 이상':total+'단어 · 100%'}</small>
+ <strong>${labels[k]}</strong><small>${done(k)?'완료 · 복습하기':k==='match'?'3분 · 4,000점':k==='test'?total+'문제 · '+passPercent+'점 이상':total+'단어 · 100%'}</small>
  ${bar(k==='match'?value/40:value)}
  </button>`;
  }).join('')}</div>
@@ -403,9 +406,9 @@ function submit(time){
  const correct=questions.filter((q,i)=>answers[i]===q.id).length;
  const r={set:'영어 단어 암기',version:1,mem:100,recall:100,
  day,correct,total,
- score:Math.round(correct/total*1000)/10,pass:correct>=total*.8,time};
+ score:Math.round(correct/total*1000)/10,pass:correct>=minimumCorrect(total),passPercent,time};
  answers=questions=null;
- const kept=reviewing()&&correct<=course.result.correct;
+ const kept=keepPass(course.result,r);
  if(!kept)course.result=r;
  saveStage('test',time,r);
  result(r,kept);
@@ -426,9 +429,9 @@ function result(r,kept=false){
 }
 function go(k){
  if(!allowed(k))return toast('앞 단계를 먼저 완료하세요.');
- if(done(k)&&k==='test')return popup('테스트 복습','<p>기존 통과 기록은 유지돼요. 더 높은 점수를 받으면 기록을 갱신해요.</p>'+btn('startTest','복습 시작','primary'));
+ if(done(k)&&k==='test')return popup('테스트 복습',`<p>기존 통과 기록은 유지돼요. ${passPercent}점 이상으로 기존 점수를 넘으면 기록을 갱신해요.</p>`+btn('startTest','복습 시작','primary'));
  if(k==='match')return popup('매칭 도전','<p>3분 안에 4,000점을 모으세요. 한 쌍을 맞히면 100점을 얻고, 틀릴 때마다 100점을 잃어요. 0점 아래로도 내려갈 수 있어요.</p>'+btn('startMatch','시작하기','primary'));
- if(k==='test')return popup('테스트',`<p>${total}문제 중 ${total*.8}개 이상 맞히면 통과해요. 제출하면 이전 결과가 교체돼요.</p>`+btn('startTest','응시하기','primary'));
+ if(k==='test')return popup('테스트',`<p>${total}문제 중 ${minimumCorrect(total)}개 이상 맞히면 통과해요(${passPercent}점 이상). 제출하면 이전 결과가 교체돼요.</p>`+btn('startTest','응시하기','primary'));
  begin(k);study();
 }
 document.addEventListener('click',e=>{
