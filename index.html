@@ -2439,6 +2439,11 @@ function englishLinks(d){
  const base='https://hydrocho.github.io/guide-of-year-end/';
  return [base+'EnglishStudy/?day='+d,base+'english-guide-dec'+d+'.pdf'];
 }
+const braceletVideo='https://youtu.be/8ZFt6OD2rug?si=ftNybyWaloIgiJbx';
+const braceletGuide='https://hydrocho.github.io/guide-of-year-end/wish-bracelet-dec31.pdf';
+function isBraceletActivity(title,date){
+ return date==='2026-12-31'&&title==='소원팔찌 만들기 (소원나무)';
+}
 function activityDownload(title,date){
  const d=englishDay(date);
  if(title==='영어단어 공부'&&d){
@@ -2446,6 +2451,11 @@ function activityDownload(title,date){
   return '<span class="worksheet-links">'+
    '<a class="guide-download" href="'+app+'" target="_blank" rel="noopener">12월 '+d+'일 학습 바로가기 ↗</a>'+
    '<a class="guide-download" href="'+guide+'" download="12월 '+d+'일 영어 단어 공부 안내.pdf">QR 안내 PDF 다운로드</a></span>';
+ }
+ if(isBraceletActivity(title,date)){
+  return '<span class="worksheet-links">'+
+   '<a class="guide-download" href="'+braceletVideo+'" target="_blank" rel="noopener">매듭 영상 바로가기 ↗</a>'+
+   '<a class="guide-download" href="'+braceletGuide+'" download="소원팔찌 만들기 활동 설명서.pdf">QR 설명서 PDF 다운로드</a></span>';
  }
  if(title==='총정리 복습하기'&&date==='2026-12-31'){
   return '<span class="worksheet-links">'+
@@ -2492,7 +2502,7 @@ function activityDownload(title,date){
 }
 function noticeBodyHtml(text){
  let html=escapeText(text).replaceAll('hydrocho@goedu.kr','<a href="mailto:hydrocho@goedu.kr">hydrocho@goedu.kr</a>');
- for(const url of [28,30].flatMap(englishLinks)){
+ for(const url of [...[28,30].flatMap(englishLinks),braceletVideo,braceletGuide]){
   html=html.replaceAll(url,'<a href="'+url+'">'+url+'</a>');
  }
  for(const url of ["https://hydrocho.github.io/guide-of-year-end/cinema-safety-dec15.pdf", "https://hydrocho.github.io/guide-of-year-end/cinema-seating-dec15.pdf", "https://kimju.kr/vs/", "https://hydrocho.github.io/guide-of-year-end/ai-games-dec22-guide.pdf", "https://hydrocho.github.io/guide-of-year-end/ai-games-guide.pdf", "https://hydrocho.github.io/guide-of-year-end/dance-meeting.pdf", "https://hydrocho.github.io/guide-of-year-end/graduation-meeting.pdf"]){
@@ -2522,6 +2532,9 @@ function renderDailyNotices(){
   if(item.title==='영어단어 공부'&&englishDay(date)){
    const [app,guide]=englishLinks(englishDay(date));
    lines.push('    학습 바로가기  '+app,'    QR 안내 PDF  '+guide);
+  }
+  if(isBraceletActivity(item.title,date)){
+   lines.push('    매듭 영상 바로가기  '+braceletVideo,'    QR 설명서 PDF  '+braceletGuide);
   }
   addRow(item.period,item.title,lines.join('\n')||'(준비중)',item.start);
  }
